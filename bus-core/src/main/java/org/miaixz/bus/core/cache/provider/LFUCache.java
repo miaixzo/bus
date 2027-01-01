@@ -20,7 +20,10 @@
 package org.miaixz.bus.core.cache.provider;
 
 import java.io.Serial;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Iterator;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.miaixz.bus.core.lang.thread.lock.NoLock;
@@ -78,6 +81,68 @@ public class LFUCache<K, V> extends LockedCache<K, V> {
      */
     @Override
     protected int pruneCache() {
+        return pruneCacheOnce();
+    }
+
+    /**
+     * Prunes successive frequency groups until the subclass's fullness predicate is false or no entries remain. A
+     * bounded number of inexpensive rounds retain the low-removal path. Larger removals use one sorted snapshot instead
+     * of rescanning the entire map once per frequency group. Equal-frequency groups are removed together, and surviving
+     * counts are normalized just as in repeated single-round pruning.
+     *
+     * Callers must exclude concurrent accesses and mutations while this compound operation runs.
+     *
+     * @param scanRounds the number of simple rounds before sorting, clamped to the range 1 to 32
+     * @return the number of removed entries
+     */
+    protected int pruneCacheToFit(final int scanRounds) {
+        int count = pruneCacheOnce();
+        final int maxRounds = Math.max(1, Math.min(32, scanRounds));
+        for (int round = 1; round < maxRounds && isFull(); round++) {
+            final int removed = pruneCacheOnce();
+            count += removed;
+            if (removed == 0) {
+                return count;
+            }
+        }
+        if (!isFull()) {
+            return count;
+        }
+
+        final List<CacheObject<K, V>> entries = new ArrayList<>(cacheMap.size());
+        final Iterator<CacheObject<K, V>> candidates = cacheObjIter();
+        while (candidates.hasNext()) {
+            entries.add(candidates.next());
+        }
+        entries.sort(Comparator.comparingLong(entry -> entry.accessCount.get()));
+        long threshold = 0;
+        for (final CacheObject<K, V> entry : entries) {
+            final long frequency = entry.accessCount.get();
+            if (!isFull() && frequency != threshold) {
+                break;
+            }
+            threshold = frequency;
+            final CacheObject<K, V> removed = removeWithoutLock(entry.key);
+            if (removed != null) {
+                onRemove(removed.key, removed.object);
+                count++;
+            }
+        }
+        if (threshold != 0) {
+            final Iterator<CacheObject<K, V>> survivors = cacheObjIter();
+            while (survivors.hasNext()) {
+                survivors.next().accessCount.addAndGet(-threshold);
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Removes expired entries and, if still full, one least-used frequency group.
+     *
+     * @return the number of removed entries
+     */
+    private int pruneCacheOnce() {
         int count = 0;
         CacheObject<K, V> leastUsed = null;
 

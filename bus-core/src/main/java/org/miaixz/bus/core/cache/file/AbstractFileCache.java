@@ -20,6 +20,8 @@
 package org.miaixz.bus.core.cache.file;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.ObjectOutputStream;
 import java.io.Serial;
 import java.io.Serializable;
 
@@ -53,14 +55,22 @@ public abstract class AbstractFileCache implements Serializable {
     protected final long timeout;
 
     /**
-     * The underlying cache implementation.
+     * The underlying cache implementation. Subclasses must hold this file cache's monitor when accessing it or changing
+     * byte accounting, so compound eviction and insertion remain coordinated.
      */
     protected final Cache<File, byte[]> cache;
 
     /**
-     * The current used size of the cache in bytes.
+     * Byte count used by eviction callbacks, including an insertion in progress. Keeping the projected count here
+     * preserves existing subclass fullness checks. Access is guarded by this file cache's monitor.
      */
     protected int usedSize;
+
+    /**
+     * Overflow portion of the projected count above Integer.MAX_VALUE, guarded by this file cache's monitor. It is
+     * folded back into usedSize after pruning and is never serialized.
+     */
+    protected transient int pendingSize;
 
     /**
      * Constructs a new file cache.
@@ -86,9 +96,10 @@ public abstract class AbstractFileCache implements Serializable {
     }
 
     /**
-     * Clears the entire cache and resets the used size.
+     * Clears the entire cache and resets the used size. A filesystem read already in progress outside the monitor may
+     * subsequently repopulate the cache; this method does not cancel in-flight reads.
      */
-    public void clear() {
+    public synchronized void clear() {
         cache.clear();
         usedSize = 0;
     }
@@ -98,12 +109,14 @@ public abstract class AbstractFileCache implements Serializable {
      *
      * @return The number of cached files.
      */
-    public int getCachedFilesCount() {
+    public synchronized int getCachedFilesCount() {
         return cache.size();
     }
 
     /**
-     * Gets the byte content of a file from the cache or reads it from the filesystem.
+     * Gets cached content or reads the file outside the cache monitor. Concurrent misses are rechecked before insertion
+     * so a file is only accounted for once. Files exceeding the byte capacity or file-size limit are returned without
+     * caching.
      *
      * @param path The path to the file.
      * @return The byte content of the file.
@@ -121,26 +134,50 @@ public abstract class AbstractFileCache implements Serializable {
      * @throws InternalException if an I/O error occurs.
      */
     public byte[] getFileBytes(final File file) throws InternalException {
-        byte[] bytes = cache.get(file);
-        if (bytes != null) {
-            // File is found in cache.
+        synchronized (this) {
+            final byte[] cached = cache.get(file);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        return readAndCache(file);
+    }
+
+    /**
+     * Reads a cache miss outside the monitor, then rechecks and commits it with projected byte accounting. Keeping
+     * filesystem work and insertion bookkeeping off getFileBytes's hit path also permits hot-path inlining.
+     *
+     * @param file the file whose cached lookup missed
+     * @return the loaded bytes, or bytes inserted by a concurrent reader
+     * @throws InternalException if reading the file fails
+     */
+    private byte[] readAndCache(final File file) throws InternalException {
+        final byte[] bytes = FileKit.readBytes(file);
+
+        if (bytes.length > capacity || (maxFileSize != 0 && bytes.length > maxFileSize)) {
             return bytes;
         }
 
-        // Read all bytes from the file.
-        bytes = FileKit.readBytes(file);
-
-        if ((maxFileSize != 0) && (file.length() > maxFileSize)) {
-            // File is larger than the allowed size, so don't cache it.
+        synchronized (this) {
+            final byte[] cached = cache.get(file);
+            if (cached != null) {
+                return cached;
+            }
+            final long projectedSize = (long) usedSize + bytes.length;
+            usedSize = (int) Math.min(projectedSize, Integer.MAX_VALUE);
+            pendingSize = (int) (projectedSize - usedSize);
+            boolean inserted = false;
+            try {
+                cache.put(file, bytes);
+                inserted = true;
+            } finally {
+                // Pruning callbacks have already deducted removed entries from the projected count.
+                final long committedSize = (long) usedSize + pendingSize - (inserted ? 0 : bytes.length);
+                pendingSize = 0;
+                usedSize = Math.toIntExact(committedSize);
+            }
             return bytes;
         }
-
-        usedSize += bytes.length;
-
-        // Put the file into the cache. The underlying cache implementation will handle pruning if capacity is exceeded.
-        cache.put(file, bytes);
-
-        return bytes;
     }
 
     /**
@@ -148,7 +185,7 @@ public abstract class AbstractFileCache implements Serializable {
      *
      * @return The used size in bytes.
      */
-    public int getUsedSize() {
+    public synchronized int getUsedSize() {
         return usedSize;
     }
 
@@ -176,5 +213,16 @@ public abstract class AbstractFileCache implements Serializable {
      * @return A {@link Cache} instance for storing file data.
      */
     protected abstract Cache<File, byte[]> initCache();
+
+    /**
+     * Serializes cached entries and byte accounting while insertions and removals are excluded.
+     *
+     * @param output the destination object stream
+     * @throws IOException if an entry or cache implementation cannot be serialized
+     */
+    @Serial
+    private synchronized void writeObject(final ObjectOutputStream output) throws IOException {
+        output.defaultWriteObject();
+    }
 
 }

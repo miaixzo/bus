@@ -112,15 +112,19 @@ public class PatternMatcher {
      * @param values The current time fields: {second, minute, hour, dayOfMonth, month, dayOfWeek, year}. This array
      *               will be modified.
      * @param zone   The time zone.
-     * @return A {@link Calendar} instance for the next match, with milliseconds set to 0.
+     * @return A Calendar for the next match with milliseconds set to zero, or null if no matching year remains.
      */
     public Calendar nextMatchAfter(final int[] values, final TimeZone zone) {
+        final int[] newValues = nextMatchValuesAfter(values);
+        if (null == newValues) {
+            return null;
+        }
+
         final Calendar calendar = Calendar.getInstance(zone);
         calendar.set(Calendar.MILLISECOND, 0);
 
-        final int[] newValues = nextMatchValuesAfter(values);
         for (int i = 0; i < newValues.length; i++) {
-            // Day of week is not set directly, it's a result of the other fields.
+
             if (i != Part.DAY_OF_WEEK.ordinal()) {
                 setValue(calendar, Part.of(i), newValues[i]);
             }
@@ -254,16 +258,15 @@ public class PatternMatcher {
      * </ul>
      *
      * @param values The current time fields: {second, minute, hour, dayOfMonth, month, dayOfWeek, year}.
-     * @return The array of next matching time values.
+     * @return The array of next matching time values, or null if no matching year remains.
      */
     private int[] nextMatchValuesAfter(final int[] values) {
         int i = Part.YEAR.ordinal();
-        int nextValue = 0;
 
-        // Find the first field from right to left that needs to be changed.
+        int nextValue = 0;
         while (i >= 0) {
             if (i == Part.DAY_OF_WEEK.ordinal()) {
-                // Day of week is not part of the calculation.
+
                 i--;
                 continue;
             }
@@ -271,32 +274,31 @@ public class PatternMatcher {
             nextValue = getNextMatch(values, i, 0);
 
             if (nextValue > values[i]) {
-                // This field has a new value, so we can stop and reset lower fields.
+
                 values[i] = nextValue;
                 i--;
                 break;
             } else if (nextValue < values[i]) {
-                // The next value for this field has rolled over, so we need to increment the next higher field.
+
                 i++;
-                nextValue = -1; // Mark as needing to backtrack.
+                nextValue = -1;
                 break;
             }
 
-            // The value for this field is unchanged, so check the next lower field.
             i--;
         }
 
-        // If we need to backtrack, find the next field to increment.
         if (-1 == nextValue) {
             while (i <= Part.YEAR.ordinal()) {
                 if (i == Part.DAY_OF_WEEK.ordinal()) {
+
                     i++;
                     continue;
                 }
 
                 nextValue = getNextMatch(values, i, 1);
 
-                if (nextValue > values[i]) {
+                if (nextValue > values[i] && nextValue <= getMax(values, i)) {
                     values[i] = nextValue;
                     i--;
                     break;
@@ -305,7 +307,11 @@ public class PatternMatcher {
             }
         }
 
-        // Reset all lower fields to their minimum valid values.
+        if (i > Part.YEAR.ordinal()) {
+
+            return null;
+        }
+
         setToMin(values, i);
         return values;
     }
@@ -359,6 +365,23 @@ public class PatternMatcher {
         }
         calendar.set(part.getCalendarField(), value);
         return calendar;
+    }
+
+    /**
+     * Returns the maximum valid field value for the selected month and year.
+     *
+     * @param values      the current second-to-year field values
+     * @param partOrdinal the ordinal of the field being advanced
+     * @return the maximum valid field value
+     */
+    private static int getMax(final int[] values, final int partOrdinal) {
+        final Part part = Part.of(partOrdinal);
+        return switch (part) {
+            case DAY_OF_MONTH -> java.time.YearMonth.of(values[Part.YEAR.ordinal()], values[Part.MONTH.ordinal()])
+                    .lengthOfMonth();
+            case YEAR -> Integer.MAX_VALUE;
+            default -> part.getMax();
+        };
     }
 
 }

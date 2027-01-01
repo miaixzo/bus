@@ -125,7 +125,7 @@ public class PathMover {
         final Path src = this.src;
         final Path target = this.target;
 
-        if (PathResolve.isExistsAndNotDirectory(target, false)) {
+        if (PathResolve.isFile(src, false) || PathResolve.isExistsAndNotDirectory(target, false)) {
             return move();
         }
 

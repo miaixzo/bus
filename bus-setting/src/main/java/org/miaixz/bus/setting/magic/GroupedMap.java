@@ -56,11 +56,6 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
     private final WriteLock writeLock = cacheLock.writeLock();
 
     /**
-     * Cached size of all key-value pairs across all groups. -1 indicates it needs recalculation.
-     */
-    private int size = -1;
-
-    /**
      * Constructs a new GroupedMap instance.
      */
     public GroupedMap() {
@@ -124,24 +119,22 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
     }
 
     /**
-     * Returns the total number of key-value pairs across all groups.
+     * Recounts the key-value pairs across all groups, including changes made directly through group maps.
      *
      * @return The total size.
      */
     @Override
     public int size() {
-        writeLock.lock();
+        readLock.lock();
         try {
-            if (this.size < 0) {
-                this.size = 0;
-                for (final LinkedHashMap<String, String> value : this.values()) {
-                    this.size += value.size();
-                }
+            int size = 0;
+            for (final LinkedHashMap<String, String> value : super.values()) {
+                size += value.size();
             }
+            return size;
         } finally {
-            writeLock.unlock();
+            readLock.unlock();
         }
-        return this.size;
     }
 
     /**
@@ -311,7 +304,6 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
         writeLock.lock();
         try {
             final LinkedHashMap<String, String> valueMap = this.computeIfAbsent(group, k -> new LinkedHashMap<>());
-            this.size = -1; // Invalidate cached size
             return valueMap.put(key, value);
         } finally {
             writeLock.unlock();

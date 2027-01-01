@@ -713,7 +713,7 @@ public class FileKit extends PathResolve {
         if (StringKit.isBlank(path)) {
             throw new NullPointerException("File path is blank!");
         }
-        return checkSlip(parent, buildFile(parent, path));
+        return buildFile(parent, path);
     }
 
     /**
@@ -2788,17 +2788,33 @@ public class FileKit extends PathResolve {
      * @return The constructed `File`.
      */
     private static File buildFile(File outFile, String fileName) {
+
+        final File parent = outFile;
+
         fileName = fileName.replace(Symbol.C_BACKSLASH, Symbol.C_SLASH);
-        if (!isWindows() && fileName.lastIndexOf(Symbol.C_SLASH, fileName.length() - 2) > 0) {
+        boolean needMkdirs = false;
+        if (!isWindows()
+
+                && fileName.lastIndexOf(Symbol.C_SLASH, fileName.length() - 2) > 0) {
+
             final List<String> pathParts = CharsBacker.split(fileName, Symbol.SLASH, false, true);
             final int lastPartIndex = pathParts.size() - 1;
             for (int i = 0; i < lastPartIndex; i++) {
+
                 outFile = new File(outFile, pathParts.get(i));
             }
-            outFile.mkdirs();
+            needMkdirs = true;
+
             fileName = pathParts.get(lastPartIndex);
         }
-        return new File(outFile, fileName);
+
+        final File target = checkSlip(parent, new File(outFile, fileName));
+        if (needMkdirs) {
+
+            target.toPath().toAbsolutePath().normalize().getParent().toFile().mkdirs();
+        }
+
+        return target;
     }
 
 }

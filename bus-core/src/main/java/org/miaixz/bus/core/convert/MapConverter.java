@@ -22,6 +22,7 @@ package org.miaixz.bus.core.convert;
 import java.io.Serial;
 import java.io.Serializable;
 import java.lang.reflect.Type;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -116,7 +117,13 @@ public class MapConverter extends ConverterWithRoot implements MatcherConverter,
                 }
             }
 
-            map = MapKit.createMap(TypeKit.getClass(targetType), LinkedHashMap::new);
+            final Class<?> mapClass = TypeKit.getClass(targetType);
+            final Class<?> keyClass = EnumMap.class == mapClass ? TypeKit.getClass(keyType) : null;
+            if (keyClass != null && keyClass.isEnum()) {
+                map = new EnumMap(keyClass);
+            } else {
+                map = MapKit.createMap(mapClass, LinkedHashMap::new);
+            }
             convertMapToMap(keyType, valueType, (Map) value, map);
         } else if (BeanKit.isReadableBean(value.getClass())) {
             map = BeanKit.beanToMap(value);

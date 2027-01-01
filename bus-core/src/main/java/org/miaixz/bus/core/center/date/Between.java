@@ -114,7 +114,21 @@ public class Between implements Serializable {
     public long betweenMonth(final boolean isReset) {
         final java.util.Calendar beginCal = Calendar.calendar(begin);
         final java.util.Calendar endCal = Calendar.calendar(end);
+        return begin > end ? -betweenMonth(endCal, beginCal, isReset) : betweenMonth(beginCal, endCal, isReset);
+    }
 
+    /**
+     * Calculates the month difference for calendars ordered from earlier to later.
+     *
+     * @param beginCal the earlier calendar
+     * @param endCal   the later calendar, which may be modified during calculation
+     * @param isReset  whether to ignore fields smaller than a month
+     * @return the non-negative month difference
+     */
+    private static long betweenMonth(
+            final java.util.Calendar beginCal,
+            final java.util.Calendar endCal,
+            final boolean isReset) {
         final int betweenYear = endCal.get(java.util.Calendar.YEAR) - beginCal.get(java.util.Calendar.YEAR);
         final int betweenMonthOfYear = endCal.get(java.util.Calendar.MONTH) - beginCal.get(java.util.Calendar.MONTH);
 
@@ -142,7 +156,21 @@ public class Between implements Serializable {
     public long betweenYear(final boolean isReset) {
         final java.util.Calendar beginCal = Calendar.calendar(begin);
         final java.util.Calendar endCal = Calendar.calendar(end);
+        return begin > end ? -betweenYear(endCal, beginCal, isReset) : betweenYear(beginCal, endCal, isReset);
+    }
 
+    /**
+     * Calculates the year difference for calendars ordered from earlier to later.
+     *
+     * @param beginCal the earlier calendar, which may be modified during calculation
+     * @param endCal   the later calendar, which may be modified during calculation
+     * @param isReset  whether to ignore fields smaller than a year
+     * @return the non-negative year difference
+     */
+    private static long betweenYear(
+            final java.util.Calendar beginCal,
+            final java.util.Calendar endCal,
+            final boolean isReset) {
         final int result = endCal.get(java.util.Calendar.YEAR) - beginCal.get(java.util.Calendar.YEAR);
         if (isReset) {
             return result;
@@ -193,7 +221,7 @@ public class Between implements Serializable {
      * @return The formatted time difference string.
      */
     public String toString(final Chrono chrono) {
-        return FormatPeriod.of(between(chrono), chrono).format();
+        return FormatPeriod.of(between(chrono) * chrono.getMillis(), chrono).format();
     }
 
 }

@@ -259,10 +259,26 @@ public class Calendar extends Calculate {
      * @return A new {@link java.util.Calendar} instance in the specified time zone.
      */
     public static java.util.Calendar calendar(java.util.Calendar calendar, final TimeZone timeZone) {
-        // Convert to a unified time zone, e.g., UTC
         calendar = (java.util.Calendar) calendar.clone();
+        // Resolve pending fields in the original time zone before changing the zone.
+        final long millis = calendar.getTimeInMillis();
         calendar.setTimeZone(timeZone);
+        calendar.setTimeInMillis(millis);
         return calendar;
+    }
+
+    /**
+     * Returns the local calendar-day index relative to 1970-01-01 in the calendar's time zone. Daylight-saving
+     * transitions do not change the number of calendar days.
+     *
+     * @param calendar the calendar whose instant and time zone are used
+     * @return the signed local day index
+     */
+    public static long getTimeInDays(final java.util.Calendar calendar) {
+        final long millis = calendar.getTimeInMillis();
+        final long dayMillis = Chrono.DAY.getMillis();
+        return Math.floorDiv(millis, dayMillis)
+                + Math.floorDiv(Math.floorMod(millis, dayMillis) + calendar.getTimeZone().getOffset(millis), dayMillis);
     }
 
     /**
@@ -613,8 +629,8 @@ public class Calendar extends Calculate {
     }
 
     /**
-     * Compares two dates to check if they fall within the same week. The same week means that ERA, year, month, and
-     * week are all consistent.
+     * Compares the starting calendar dates of the weeks containing the supplied instants. Both dates are interpreted in
+     * the first calendar's time zone; neither calendar's fields are changed.
      *
      * @param cal1  The first date.
      * @param cal2  The second date.
@@ -628,29 +644,21 @@ public class Calendar extends Calculate {
             throw new IllegalArgumentException("The date must not be null");
         }
 
-        // Prevent modification of original Calendar objects before comparison
         cal1 = (java.util.Calendar) cal1.clone();
 
         if (ObjectKit.notEquals(cal1.getTimeZone(), cal2.getTimeZone())) {
-            // Unify time zones
             cal2 = calendar(cal2, cal1.getTimeZone());
         } else {
             cal2 = (java.util.Calendar) cal2.clone();
         }
 
-        // Set both dates to the first day of their respective weeks for comparison
-        // If the two dates are the same after this, they are in the same week.
-        if (isMon) {
-            cal1.setFirstDayOfWeek(java.util.Calendar.MONDAY);
-            cal1.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY);
-            cal2.setFirstDayOfWeek(java.util.Calendar.MONDAY);
-            cal2.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY);
-        } else {
-            cal1.setFirstDayOfWeek(java.util.Calendar.SUNDAY);
-            cal1.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.SUNDAY);
-            cal2.setFirstDayOfWeek(java.util.Calendar.SUNDAY);
-            cal2.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.SUNDAY);
-        }
+        final int firstDay = isMon ? java.util.Calendar.MONDAY : java.util.Calendar.SUNDAY;
+        cal1.add(
+                java.util.Calendar.DAY_OF_MONTH,
+                -Math.floorMod(cal1.get(java.util.Calendar.DAY_OF_WEEK) - firstDay, 7));
+        cal2.add(
+                java.util.Calendar.DAY_OF_MONTH,
+                -Math.floorMod(cal2.get(java.util.Calendar.DAY_OF_WEEK) - firstDay, 7));
         return isSameDay(cal1, cal2);
     }
 

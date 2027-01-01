@@ -369,11 +369,43 @@ public class MaskingManager {
         manager.register(EnumValue.Masking.IPV4.name(), manager::ipv4);
         manager.register(EnumValue.Masking.IPV6.name(), manager::ipv6);
         manager.register(EnumValue.Masking.MAC_ADDRESS.name(), manager::macAddress);
+        manager.register(EnumValue.Masking.CREDIT_CODE.name(), manager::creditCode);
+        manager.register(EnumValue.Masking.PASSPORT.name(), manager::passport);
         manager.register(EnumValue.Masking.FIRST_MASK.name(), manager::firstMask);
         manager.register(EnumValue.Masking.CLEAR_TO_EMPTY.name(), (str) -> Normal.EMPTY);
         manager.register(EnumValue.Masking.CLEAR_TO_NULL.name(), (str) -> null);
 
         return manager;
+    }
+
+    /**
+     * Masks a passport number, preserving its first and last two characters. Nonblank values of four or fewer
+     * characters are masked completely.
+     *
+     * @param passport the passport number
+     * @return the masked number, or the unchanged null or blank input
+     */
+    public String passport(final CharSequence passport) {
+        if (StringKit.isBlank(passport)) {
+            return StringKit.toStringOrNull(passport);
+        }
+        final int length = Character.codePointCount(passport, 0, passport.length());
+        return StringKit.replaceByCodePoint(passport, length <= 4 ? 0 : 2, length <= 4 ? length : length - 2, maskChar);
+    }
+
+    /**
+     * Masks a unified social credit code, preserving its first and last four characters. Nonblank values of eight or
+     * fewer characters are masked completely.
+     *
+     * @param code the unified social credit code
+     * @return the masked code, or the unchanged null or blank input
+     */
+    public String creditCode(final CharSequence code) {
+        if (StringKit.isBlank(code)) {
+            return StringKit.toStringOrNull(code);
+        }
+        final int length = Character.codePointCount(code, 0, code.length());
+        return StringKit.replaceByCodePoint(code, length <= 8 ? 0 : 4, length <= 8 ? length : length - 4, maskChar);
     }
 
     /**

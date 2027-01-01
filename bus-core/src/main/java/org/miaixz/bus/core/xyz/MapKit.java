@@ -110,7 +110,8 @@ public class MapKit extends MapGets {
 
     /**
      * Creates a new {@link Map} instance based on the provided map type. If creation via reflection fails or an
-     * abstract map type is provided, the {@code defaultMap} supplier is used.
+     * abstract map type is provided, the {@code defaultMap} supplier is used. Sorted, navigable and concurrent map
+     * interfaces use the corresponding JDK implementations.
      *
      * @param <K>        The type of keys in the map.
      * @param <V>        The type of values in the map.
@@ -119,6 +120,13 @@ public class MapKit extends MapGets {
      * @return A new {@link Map} instance.
      */
     public static <K, V> Map<K, V> createMap(final Class<?> mapType, final SupplierX<Map<K, V>> defaultMap) {
+        if (SortedMap.class == mapType || NavigableMap.class == mapType) {
+            return new TreeMap<>();
+        } else if (java.util.concurrent.ConcurrentMap.class == mapType) {
+            return new java.util.concurrent.ConcurrentHashMap<>();
+        } else if (java.util.concurrent.ConcurrentNavigableMap.class == mapType) {
+            return new java.util.concurrent.ConcurrentSkipListMap<>();
+        }
         Map<K, V> result = null;
         if (null != mapType && !mapType.isAssignableFrom(AbstractMap.class)) {
             try {
@@ -464,15 +472,20 @@ public class MapKit extends MapGets {
      * @return A new map where each key maps to a list of its corresponding values.
      */
     public static <K, V> Map<K, List<V>> grouping(final Iterable<Map.Entry<K, V>> entries) {
-        if (CollKit.isEmpty(entries)) {
+        if (null == entries) {
+            return zero();
+        }
+        final Iterator<Entry<K, V>> iterator = entries.iterator();
+        if (IteratorKit.isEmpty(iterator)) {
             return zero();
         }
 
         final Map<K, List<V>> map = new HashMap<>();
-        for (final Map.Entry<K, V> pair : entries) {
-            final List<V> values = map.computeIfAbsent(pair.getKey(), k -> new ArrayList<>());
-            values.add(pair.getValue());
-        }
+        iterator.forEachRemaining(entry -> {
+            final List<V> values = map.computeIfAbsent(entry.getKey(), k -> new ArrayList<>());
+            values.add(entry.getValue());
+        });
+
         return map;
     }
 
@@ -1249,7 +1262,7 @@ public class MapKit extends MapGets {
      */
     public static <K, V> Map<K, List<V>> toListMap(final Iterable<? extends Map<K, V>> mapList) {
         final Map<K, List<V>> resultMap = new HashMap<>();
-        if (CollKit.isEmpty(mapList)) {
+        if (null == mapList) {
             return resultMap;
         }
 

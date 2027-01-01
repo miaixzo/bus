@@ -1316,7 +1316,8 @@ public class Normal {
     /**
      * English number units for thousands, millions, billions, etc.
      */
-    public static final String[] EN_NUMBER_MORE = new String[] { EMPTY, "THOUSAND", "MILLION", "BILLION", "TRILLION" };
+    public static final String[] EN_NUMBER_MORE = new String[] { EMPTY, "THOUSAND", "MILLION", "BILLION", "TRILLION",
+            "QUADRILLION", "QUINTILLION" };
 
     /**
      * Strings representing a boolean true value.

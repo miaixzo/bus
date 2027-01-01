@@ -44,9 +44,10 @@ public class TimedReentrantCache<K, V> extends LockedCache<K, V> {
     private static final long serialVersionUID = 2535631055155L;
 
     /**
-     * The scheduled task for the pruning job.
+     * Runtime pruning task, guarded by this cache's monitor. Deserialization retains entries but does not resume
+     * scheduling; callers may explicitly invoke schedulePrune again.
      */
-    private ScheduledFuture<?> pruneJobFuture;
+    private transient ScheduledFuture<?> pruneJobFuture;
 
     /**
      * Constructs a timed cache with a specified timeout, using a {@link HashMap} as the underlying storage.
@@ -92,20 +93,26 @@ public class TimedReentrantCache<K, V> extends LockedCache<K, V> {
     /**
      * Cancels the scheduled pruning task.
      */
-    public void cancelPruneSchedule() {
+    public synchronized void cancelPruneSchedule() {
         if (null != pruneJobFuture) {
             pruneJobFuture.cancel(true);
+            pruneJobFuture = null;
         }
     }
 
     /**
-     * Schedules a periodic pruning task to remove expired objects.
+     * Schedules a periodic pruning task, cancelling any previous schedule only after its replacement succeeds.
+     * Scheduling and cancellation are serialized on this cache instance.
      *
      * @param delay The interval in milliseconds between pruning tasks.
      * @return This {@link TimedReentrantCache} instance.
      */
-    public TimedReentrantCache<K, V> schedulePrune(final long delay) {
+    public synchronized TimedReentrantCache<K, V> schedulePrune(final long delay) {
+        final ScheduledFuture<?> previous = this.pruneJobFuture;
         this.pruneJobFuture = GlobalPruneTimer.INSTANCE.schedule(this::prune, delay);
+        if (previous != null) {
+            previous.cancel(false);
+        }
         return this;
     }
 

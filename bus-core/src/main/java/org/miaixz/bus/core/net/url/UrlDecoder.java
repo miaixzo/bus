@@ -121,6 +121,8 @@ public class UrlDecoder implements Serializable {
      * 3. Skips any malformed "%" patterns and outputting them directly.
      * </pre>
      *
+     * Only contiguous percent-encoded byte sequences are decoded with the charset. Ordinary characters are retained.
+     *
      * @param text          The URL-encoded string.
      * @param charset       The character set for decoding; if {@code null}, no decoding is performed.
      * @param isPlusToSpace If {@code true}, converts the plus sign ({@code +}) to a space.
@@ -130,12 +132,10 @@ public class UrlDecoder implements Serializable {
             final String text,
             final java.nio.charset.Charset charset,
             final boolean isPlusToSpace) {
-        if (null == charset) {
+        if (null == text || null == charset) {
             return text;
         }
-        if (null == text) {
-            return null;
-        }
+
         final int length = text.length();
         if (0 == length) {
             return Normal.EMPTY;
@@ -143,16 +143,20 @@ public class UrlDecoder implements Serializable {
 
         final StringBuilder result = new StringBuilder(length / 3);
 
-        int begin = 0;
         char c;
         for (int i = 0; i < length; i++) {
             c = text.charAt(i);
-            if (Symbol.C_PERCENT == c || CharKit.isHexChar(c)) {
-                continue;
-            }
-
-            if (i > begin) {
-                result.append(decodeSub(text, begin, i, charset, isPlusToSpace));
+            if (Symbol.C_PERCENT == c) {
+                final int begin = i;
+                while (i < length - 2 && Symbol.C_PERCENT == text.charAt(i) && CharKit.isHexChar(text.charAt(i + 1))
+                        && CharKit.isHexChar(text.charAt(i + 2))) {
+                    i += 3;
+                }
+                if (i > begin) {
+                    result.append(decodeSub(text, begin, i, charset, isPlusToSpace));
+                    i--;
+                    continue;
+                }
             }
 
             if (Symbol.C_PLUS == c && isPlusToSpace) {
@@ -160,11 +164,6 @@ public class UrlDecoder implements Serializable {
             }
 
             result.append(c);
-            begin = i + 1;
-        }
-
-        if (begin < length) {
-            result.append(decodeSub(text, begin, length, charset, isPlusToSpace));
         }
 
         return result.toString();

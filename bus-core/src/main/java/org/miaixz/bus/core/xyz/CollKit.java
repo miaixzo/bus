@@ -281,6 +281,7 @@ public class CollKit extends CollectionStream {
      * @return {@code true} if any element matches.
      */
     public static <T> boolean contains(final Collection<T> collection, final PredicateX<? super T> containFunc) {
+        Assert.notNull(containFunc, "containFunc can not be null");
         if (isEmpty(collection)) {
             return false;
         }
@@ -1261,6 +1262,9 @@ public class CollKit extends CollectionStream {
             list = new ArrayList<>();
         } else if (collectionType.isAssignableFrom(LinkedList.class)) {
             list = new LinkedList<>();
+        } else if (java.util.concurrent.BlockingQueue.class == collectionType
+                || java.util.concurrent.BlockingDeque.class == collectionType) {
+            list = new java.util.concurrent.LinkedBlockingDeque<>();
         } else {
             try {
                 list = (Collection<T>) ReflectKit.newInstance(collectionType);

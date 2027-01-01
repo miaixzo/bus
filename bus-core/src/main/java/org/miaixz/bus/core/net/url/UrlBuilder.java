@@ -330,7 +330,7 @@ public class UrlBuilder implements Builder<String> {
                 uri.getScheme(),
                 uri.getHost(),
                 uri.getPort(),
-                uri.getPath(),
+                uri.getRawPath(),
                 uri.getRawQuery(),
                 uri.getFragment(),
                 charset);

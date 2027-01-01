@@ -116,8 +116,7 @@ public class LabColor {
     /**
      * Converts XYZ color components to LAB color components. The conversion formula is based on the following: L = 116
      * * f(y) - 16 a = 500 * [f(x/Xn) - f(y/Yn)] b = 200 * [f(y/Yn) - f(z/Zn)] Where Xn, Yn, Zn are the CIE XYZ
-     * tristimulus values of the reference white point (D65 illuminant is often used). In this implementation, Xn, Yn,
-     * Zn are implicitly handled by the constants used in the f() function.
+     * tristimulus values of Java's CIEXYZ D50 reference white: Xn = 0.9642, Yn = 1, Zn = 0.8249.
      *
      * @param x The X component of the XYZ color.
      * @param y The Y component of the XYZ color.
@@ -125,12 +124,10 @@ public class LabColor {
      * @return A float array containing the L, a, and b components of the LAB color.
      */
     private static float[] fromXyz(final float x, final float y, final float z) {
-        // Assuming reference white point values are normalized, e.g., Xn=0.95047, Yn=1.0, Zn=1.08883 for D65
-        // The constants 0.982 and 1.183 in the original comment suggest a specific white point,
-        // but the code uses a simplified f(t) without explicit division by Xn, Yn, Zn.
-        final double l = (f(y) - 16.0) * 116.0;
-        final double a = (f(x) - f(y)) * 500.0;
-        final double b = (f(y) - f(z)) * 200.0;
+        // Java's CIEXYZ color space uses the D50 reference white.
+        final double l = 116.0 * f(y) - 16.0;
+        final double a = (f(x / 0.9642) - f(y)) * 500.0;
+        final double b = (f(y) - f(z / 0.8249)) * 200.0;
         return new float[] { (float) l, (float) a, (float) b };
     }
 

@@ -25,7 +25,7 @@ import java.util.*;
 import org.miaixz.bus.core.center.date.Calendar;
 import org.miaixz.bus.core.center.date.Week;
 import org.miaixz.bus.core.lang.Assert;
-import org.miaixz.bus.core.xyz.CompareKit;
+import org.miaixz.bus.core.xyz.CollKit;
 import org.miaixz.bus.core.xyz.DateKit;
 import org.miaixz.bus.tempus.pattern.matcher.PatternMatcher;
 import org.miaixz.bus.tempus.pattern.parser.PatternParser;
@@ -233,7 +233,7 @@ public class CronPattern {
         final List<Date> result = new ArrayList<>(count);
 
         java.util.Calendar calendar = pattern.nextMatchAfter(Calendar.calendar(start));
-        while (calendar.getTimeInMillis() < end) {
+        while (calendar != null && calendar.getTimeInMillis() < end) {
             result.add(DateKit.date(calendar));
             if (result.size() >= count) {
                 break;
@@ -249,10 +249,11 @@ public class CronPattern {
      *
      * @param pattern The cron pattern.
      * @param start   The start date.
-     * @return The first matching {@link Date}.
+     * @return The first matching Date, or null if no future match exists.
      */
     public static Date nextDateAfter(final CronPattern pattern, final Date start) {
-        return DateKit.date(pattern.nextMatchAfter(Calendar.calendar(start)));
+        final java.util.Calendar next = pattern.nextMatchAfter(Calendar.calendar(start));
+        return next == null ? null : DateKit.date(next);
     }
 
     /**
@@ -270,18 +271,18 @@ public class CronPattern {
      * Returns the next matching time. If the given time matches the pattern, the time itself is returned.
      *
      * @param calendar The calendar instance representing the start time.
-     * @return A new {@link java.util.Calendar} instance for the next matching time.
+     * @return A new Calendar for the next matching time, or null if no valid future date exists.
      */
     public java.util.Calendar nextMatch(final java.util.Calendar calendar) {
-        java.util.Calendar next = nextMatchAfter(getFields(calendar, true), calendar.getTimeZone());
-        if (match(next, true)) {
-            return next;
-        }
 
-        // If no match is found, advance to the beginning of the next day and try again.
-        next.set(java.util.Calendar.DAY_OF_MONTH, next.get(java.util.Calendar.DAY_OF_MONTH) + 1);
-        next = Calendar.beginOfDay(next);
-        return nextMatch(next);
+        final List<java.util.Calendar> nextMatches = new ArrayList<>(matchers.size());
+        for (final PatternMatcher matcher : matchers) {
+            final java.util.Calendar next = nextMatch(matcher, calendar);
+            if (null != next) {
+                nextMatches.add(next);
+            }
+        }
+        return CollKit.min(nextMatches);
     }
 
     /**
@@ -289,7 +290,7 @@ public class CronPattern {
      * next occurrence.
      *
      * @param calendar The calendar instance representing the start time.
-     * @return A new {@link java.util.Calendar} instance for the next matching time.
+     * @return A new Calendar for the next matching time, or null if no valid future date exists.
      */
     public java.util.Calendar nextMatchAfter(java.util.Calendar calendar) {
         // If the provided time already matches, add one second to find the *next* match.
@@ -384,24 +385,28 @@ public class CronPattern {
     }
 
     /**
-     * Gets the next earliest matching date and time from all sub-patterns.
+     * Finds the next valid match for one sub-pattern, including its day-of-week constraint.
      *
-     * @param values The time fields: {second, minute, hour, dayOfMonth, month, dayOfWeek, year}.
-     * @param zone   The time zone.
-     * @return A {@link java.util.Calendar} instance for the earliest next match, with milliseconds set to 0.
+     * @param matcher  the matcher for one sub-pattern
+     * @param calendar the inclusive search start, whose time zone is retained
+     * @return the next match with milliseconds set to zero, or null if no valid date exists
      */
-    private java.util.Calendar nextMatchAfter(final int[] values, final TimeZone zone) {
-        java.util.Calendar minMatch = null;
-        for (final PatternMatcher matcher : matchers) {
-            final java.util.Calendar nextMatch = matcher.nextMatchAfter(values, zone);
-            if (null == minMatch) {
-                minMatch = nextMatch;
-            } else {
-                minMatch = CompareKit.min(minMatch, nextMatch);
+    private static java.util.Calendar nextMatch(final PatternMatcher matcher, final java.util.Calendar calendar) {
+
+        final int maxYear = Math.max(calendar.get(java.util.Calendar.YEAR) + 40, Part.YEAR.getMax());
+
+        java.util.Calendar next = matcher.nextMatchAfter(getFields(calendar, true), calendar.getTimeZone());
+        while (null != next && !matcher.match(getFields(next, true))) {
+            if (next.get(java.util.Calendar.YEAR) > maxYear) {
+
+                return null;
             }
+
+            next.set(java.util.Calendar.DAY_OF_MONTH, next.get(java.util.Calendar.DAY_OF_MONTH) + 1);
+            next = Calendar.beginOfDay(next);
+            next = matcher.nextMatchAfter(getFields(next, true), next.getTimeZone());
         }
-        // Return the earliest match found.
-        return minMatch;
+        return next;
     }
 
 }

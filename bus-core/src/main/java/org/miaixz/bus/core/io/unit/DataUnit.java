@@ -33,6 +33,8 @@ import org.miaixz.bus.core.xyz.StringKit;
  *     MEGABYTES  1MB     2^20    1,048,576
  *     GIGABYTES  1GB     2^30    1,073,741,824
  *     TERABYTES  1TB     2^40    1,099,511,627,776
+ *     PETABYTES  1PB     2^50    1,125,899,906,842,624
+ *     EXABYTES   1EB     2^60    1,152,921,504,606,846,976
  * </pre>
  *
  * @author Kimi Liu
@@ -62,7 +64,17 @@ public enum DataUnit {
     /**
      * Terabytes, represented by the suffix: {@code TB}.
      */
-    TERABYTES("TB", DataSize.ofTerabytes(1));
+    TERABYTES("TB", DataSize.ofTerabytes(1)),
+
+    /**
+     * Pebibytes, represented by the suffix {@code PB}; one unit is 2^50 bytes.
+     */
+    PETABYTES("PB", DataSize.ofBytes(1L << 50)),
+
+    /**
+     * Exbibytes, represented by the suffix {@code EB}; one unit is 2^60 bytes.
+     */
+    EXABYTES("EB", DataSize.ofBytes(1L << 60));
 
     /**
      * The suffix string representing this data unit (e.g., "B", "KB", "MB").

@@ -358,7 +358,7 @@ public class UrlQuery {
         if (null != key) {
             final String actualKey = UrlDecoder.decode(key, charset, isFormUrlEncoded);
             this.query.put(actualKey, StringKit.toStringOrEmpty(UrlDecoder.decode(value, charset, isFormUrlEncoded)));
-        } else if (null != value) {
+        } else if (StringKit.isNotEmpty(value)) {
             this.query.put(UrlDecoder.decode(value, charset, isFormUrlEncoded), null);
         }
     }

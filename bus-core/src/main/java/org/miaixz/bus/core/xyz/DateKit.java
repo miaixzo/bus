@@ -219,13 +219,15 @@ public class DateKit extends Calendar {
      *
      * @param beginDate The start date.
      * @param endDate   The end date.
-     * @param isReset   If true, truncates both dates to the start of the day before comparing.
+     * @param isReset   If true, compares local calendar-day indices rather than fixed 24-hour durations.
      * @return The difference in days.
      */
-    public static long betweenDay(Date beginDate, Date endDate, final boolean isReset) {
+    public static long betweenDay(final Date beginDate, final Date endDate, final boolean isReset) {
         if (isReset) {
-            beginDate = beginOfDay(beginDate);
-            endDate = beginOfDay(endDate);
+
+            return Math.abs(
+                    Calendar.getTimeInDays(Calendar.calendar(endDate))
+                            - Calendar.getTimeInDays(Calendar.calendar(beginDate)));
         }
         return between(beginDate, endDate, Chrono.DAY);
     }
@@ -258,13 +260,12 @@ public class DateKit extends Calendar {
      *
      * @param beginDate The start date.
      * @param endDate   The end date.
-     * @param isReset   If true, truncates both dates to the start of the day before comparing.
+     * @param isReset   If true, compares local calendar days and divides the absolute count by seven.
      * @return The difference in weeks.
      */
-    public static long betweenWeek(Date beginDate, Date endDate, final boolean isReset) {
+    public static long betweenWeek(final Date beginDate, final Date endDate, final boolean isReset) {
         if (isReset) {
-            beginDate = beginOfDay(beginDate);
-            endDate = beginOfDay(endDate);
+            return betweenDay(beginDate, endDate, true) / 7;
         }
         return between(beginDate, endDate, Chrono.WEEK);
     }

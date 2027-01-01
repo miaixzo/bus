@@ -24,7 +24,7 @@ import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.xyz.ArrayKit;
 import org.miaixz.bus.core.xyz.CharKit;
-import org.miaixz.bus.core.xyz.CollKit;
+import org.miaixz.bus.core.xyz.IteratorKit;
 
 /**
  * String validation class, providing checks for blank and empty strings.
@@ -113,16 +113,27 @@ public class CharsValidator {
      * @return {@code true} if any string in the iterable is empty, {@code false} otherwise.
      */
     public static boolean hasEmpty(final Iterable<? extends CharSequence> args) {
-        if (CollKit.isEmpty(args)) {
-            return true;
-        }
+        return IteratorKit.hasEmpty(args);
+    }
 
-        for (final CharSequence text : args) {
-            if (isEmpty(text)) {
-                return true;
-            }
-        }
-        return false;
+    /**
+     * Checks whether any string is blank, treating a null or empty iterable as true.
+     *
+     * @param strings the strings to check
+     * @return whether a blank string exists or the iterable is empty
+     */
+    public static boolean hasBlank(final Iterable<? extends CharSequence> strings) {
+        return IteratorKit.hasBlank(strings);
+    }
+
+    /**
+     * Checks whether all strings are blank, treating a null or empty iterable as true.
+     *
+     * @param strings the strings to check
+     * @return whether every string is blank
+     */
+    public static boolean isAllBlank(final Iterable<? extends CharSequence> strings) {
+        return IteratorKit.isAllBlank(strings);
     }
 
     /**
@@ -211,15 +222,7 @@ public class CharsValidator {
      * @return {@code true} if all strings in the iterable are empty, {@code false} otherwise.
      */
     public static boolean isAllEmpty(final Iterable<? extends CharSequence> args) {
-        if (CollKit.isNotEmpty(args)) {
-            for (final CharSequence text : args) {
-                if (isNotEmpty(text)) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
+        return org.miaixz.bus.core.xyz.IteratorKit.isAllEmpty(args);
     }
 
     /**

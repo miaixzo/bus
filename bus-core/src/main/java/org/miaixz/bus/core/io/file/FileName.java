@@ -266,7 +266,7 @@ public class FileName {
 
         for (final CharSequence specialSuffix : SPECIAL_SUFFIX) {
             if (StringKit.endWith(fileName, Symbol.DOT + specialSuffix)) {
-                return StringKit.subPre(fileName, len - specialSuffix.length() - 1);
+                return StringKit.removeSuffix(getName(fileName), Symbol.DOT + specialSuffix);
             }
         }
 

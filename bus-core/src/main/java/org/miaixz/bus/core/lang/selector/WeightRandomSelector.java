@@ -24,8 +24,6 @@ import java.io.Serializable;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
-import org.miaixz.bus.core.xyz.CollKit;
-
 /**
  * An implementation of a weighted random selection algorithm.
  * <p>
@@ -81,7 +79,7 @@ public class WeightRandomSelector<T> implements Selector<T>, Serializable {
      */
     public WeightRandomSelector(final Iterable<WeightObject<T>> weightObjs) {
         this();
-        if (CollKit.isNotEmpty(weightObjs)) {
+        if (null != weightObjs) {
             for (final WeightObject<T> weightObj : weightObjs) {
                 add(weightObj);
             }

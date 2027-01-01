@@ -292,7 +292,7 @@ public class Version implements Comparable<Version>, Serializable {
     }
 
     /**
-     * Compares two lists of version tokens (which can be Integers or Strings).
+     * Compares two lists of version tokens (Integer, Long or String values).
      *
      * @param ts1 The first list of tokens.
      * @param ts2 The second list of tokens.
@@ -304,7 +304,14 @@ public class Version implements Comparable<Version>, Serializable {
         for (int i = 0; i < n; i++) {
             final Object o1 = ts1.get(i);
             final Object o2 = ts2.get(i);
-            if ((o1 instanceof Integer && o2 instanceof Integer) || (o1 instanceof String && o2 instanceof String)) {
+            if (o1 instanceof Number && o2 instanceof Number) {
+                final int c = Long.compare(((Number) o1).longValue(), ((Number) o2).longValue());
+                if (c == 0) {
+                    continue;
+                }
+                return c;
+            }
+            if (o1 instanceof String && o2 instanceof String) {
                 final int c = CompareKit.compare(o1, o2, null);
                 if (c == 0) {
                     continue;
@@ -322,7 +329,7 @@ public class Version implements Comparable<Version>, Serializable {
         final int e = rest.size();
         for (int i = n; i < e; i++) {
             final Object o = rest.get(i);
-            if (o instanceof Integer && ((Integer) o) == 0) {
+            if (o instanceof Number && ((Number) o).longValue() == 0) {
                 continue;
             }
             return ts1.size() - ts2.size();
@@ -378,7 +385,8 @@ public class Version implements Comparable<Version>, Serializable {
     }
 
     /**
-     * Parses a sequence of digits from the string starting at a given index and adds the resulting integer to the list.
+     * Parses a numeric segment, retaining Integer values where possible and Long values for larger segments. Values
+     * beyond the long range saturate at Long.MAX_VALUE rather than wrapping.
      *
      * @param s   The string to parse.
      * @param i   The starting index.
@@ -387,17 +395,22 @@ public class Version implements Comparable<Version>, Serializable {
      */
     private static int takeNumber(final String s, int i, final List<Object> acc) {
         char c = s.charAt(i);
-        int d = (c - Symbol.C_ZERO);
+        long d = (c - Symbol.C_ZERO);
         final int n = s.length();
         while (++i < n) {
             c = s.charAt(i);
             if (CharKit.isNumber(c)) {
-                d = d * 10 + (c - Symbol.C_ZERO);
+                final int digit = c - Symbol.C_ZERO;
+                d = d > (Long.MAX_VALUE - digit) / 10 ? Long.MAX_VALUE : d * 10 + digit;
                 continue;
             }
             break;
         }
-        acc.add(d);
+        if (d <= Integer.MAX_VALUE) {
+            acc.add((int) d);
+        } else {
+            acc.add(d);
+        }
         return i;
     }
 
@@ -433,7 +446,7 @@ public class Version implements Comparable<Version>, Serializable {
      */
     private static int tokenHash(final List<Object> tokens) {
         int size = tokens.size();
-        while (size > 0 && Integer.valueOf(0).equals(tokens.get(size - 1))) {
+        while (size > 0 && tokens.get(size - 1) instanceof Number && ((Number) tokens.get(size - 1)).longValue() == 0) {
             size--;
         }
         int hash = 1;

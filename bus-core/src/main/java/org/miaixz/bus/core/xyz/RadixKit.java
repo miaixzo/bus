@@ -60,7 +60,7 @@ public class RadixKit {
         for (final char c : encode.toCharArray()) {
             final int idx = radixs.indexOf(c);
             Assert.isTrue(idx >= 0, "Illegal character '" + c + "' for radixs");
-            res = res * rl + idx;
+            res = Math.addExact(Math.multiplyExact(res, rl), idx);
         }
         return res;
     }
@@ -85,7 +85,7 @@ public class RadixKit {
      * @return The custom radix string.
      */
     public static String encode(final String radixs, final int num) {
-        final long tmpNum = (num >= 0 ? num : (0x100000000L - (~num + 1)));
+        final long tmpNum = Integer.toUnsignedLong(num);
         return encode(radixs, tmpNum, 32);
     }
 

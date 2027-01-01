@@ -70,7 +70,7 @@ public class Money implements Serializable, Comparable<Money> {
      * Here, "minor unit" refers to the smallest unit of the currency, and "major unit" is the most commonly used unit.
      * Different currencies have different conversion factors, such as 100 for USD (dollar to cent) and 1 for JPY (yen).
      */
-    private static final int[] CENT_FACTORS = new int[] { 1, 10, 100, 1000 };
+    private static final int[] CENT_FACTORS = new int[] { 1, 10, 100, 1000, 10000 };
 
     /**
      * The currency.
@@ -323,23 +323,20 @@ public class Money implements Serializable, Comparable<Money> {
      * is lost.
      *
      * @param targets The number of targets to allocate to.
-     * @return An array of Money objects, with a length equal to the number of targets. The elements are sorted in
-     *         descending order, and the difference between any two amounts is at most 1 minor unit.
+     * @return Independent Money objects whose sum equals this amount. Earlier shares receive any signed remainder, and
+     *         any two shares differ by at most one minor unit.
      */
     public Money[] allocate(final int targets) {
         final Money[] results = new Money[targets];
 
-        final Money lowResult = newMoneyWithSameCurrency(cent / targets);
-        final Money highResult = newMoneyWithSameCurrency(lowResult.cent + 1);
+        final long lowCent = cent / targets;
 
-        final int remainder = (int) (cent % targets);
+        final long highCent = lowCent + Long.signum(cent);
+        final int remainder = (int) Math.abs(cent % targets);
 
-        for (int i = 0; i < remainder; i++) {
-            results[i] = highResult;
-        }
+        for (int i = 0; i < targets; i++) {
 
-        for (int i = remainder; i < targets; i++) {
-            results[i] = lowResult;
+            results[i] = newMoneyWithSameCurrency(i < remainder ? highCent : lowCent);
         }
 
         return results;
@@ -347,29 +344,64 @@ public class Money implements Serializable, Comparable<Money> {
 
     /**
      * Allocates this Money object into several parts according to the given ratios. The remainder is distributed
-     * sequentially from the first part. This operation ensures that no amount is lost.
+     * sequentially among positive-ratio parts. Zero-ratio parts receive nothing, including any remainder.
      *
-     * @param ratios An array of allocation ratios. Each ratio is a long representing a relative part of the total.
-     * @return An array of Money objects, with a length equal to the length of the ratios array.
+     * @param ratios Non-negative relative weights, with a positive total for a nonempty array.
+     * @return Independent Money objects with the same sign and total as this amount; an empty array stays empty.
+     * @throws IllegalArgumentException if a ratio is negative
+     * @throws ArithmeticException      if a nonempty array contains only zero ratios
      */
     public Money[] allocate(final long[] ratios) {
         final Money[] results = new Money[ratios.length];
 
         long total = 0;
+        java.math.BigInteger largeTotal = null;
 
         for (final long element : ratios) {
-            total += element;
+            if (element < 0) {
+                throw new IllegalArgumentException("Allocation ratios must not be negative");
+            }
+            if (largeTotal != null) {
+                largeTotal = largeTotal.add(java.math.BigInteger.valueOf(element));
+            } else {
+                try {
+                    total = Math.addExact(total, element);
+                } catch (final ArithmeticException e) {
+                    largeTotal = java.math.BigInteger.valueOf(total).add(java.math.BigInteger.valueOf(element));
+                }
+            }
         }
 
         long remainder = cent;
 
         for (int i = 0; i < results.length; i++) {
-            results[i] = newMoneyWithSameCurrency((cent * ratios[i]) / total);
+            long share;
+            if (largeTotal != null) {
+                share = java.math.BigInteger.valueOf(cent).multiply(java.math.BigInteger.valueOf(ratios[i]))
+                        .divide(largeTotal).longValueExact();
+            } else {
+                try {
+                    share = Math.multiplyExact(cent, ratios[i]) / total;
+                } catch (final ArithmeticException e) {
+                    share = java.math.BigInteger.valueOf(cent).multiply(java.math.BigInteger.valueOf(ratios[i]))
+                            .divide(java.math.BigInteger.valueOf(total)).longValueExact();
+                }
+            }
+            results[i] = newMoneyWithSameCurrency(share);
             remainder -= results[i].cent;
         }
 
-        for (int i = 0; i < remainder; i++) {
-            results[i].cent++;
+        final int step = Long.signum(remainder);
+        int i = 0;
+        while (remainder != 0) {
+            if (ratios[i] != 0) {
+                results[i].cent += step;
+                remainder -= step;
+            }
+            i++;
+            if (i == results.length) {
+                i = 0;
+            }
         }
 
         return results;

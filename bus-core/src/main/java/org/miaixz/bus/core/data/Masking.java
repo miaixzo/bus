@@ -278,6 +278,28 @@ public class Masking {
     }
 
     /**
+     * Masks a passport number, preserving the first and last two characters. Short nonblank numbers are masked
+     * completely.
+     *
+     * @param passport the passport number
+     * @return the masked number, or unchanged null or blank input
+     */
+    public static String passport(final CharSequence passport) {
+        return MaskingManager.EMPTY.passport(passport);
+    }
+
+    /**
+     * Masks a unified social credit code, preserving the first and last four characters. Short nonblank codes are
+     * masked completely.
+     *
+     * @param code the unified social credit code
+     * @return the masked code, or unchanged null or blank input
+     */
+    public static String creditCode(final CharSequence code) {
+        return MaskingManager.EMPTY.creditCode(code);
+    }
+
+    /**
      * Masks the rich text content.
      *
      * @param text The rich text content.

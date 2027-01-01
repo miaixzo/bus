@@ -223,8 +223,12 @@ public class ChineseNumberParser {
                 // Unit.
                 if (unit.secUnit) {
                     // Section unit, sum by section.
-                    section = (section + number) * unit.value;
-                    result += section;
+                    section += number;
+                    if (result < unit.value) {
+                        result = (result + section) * unit.value;
+                    } else {
+                        result += section * unit.value;
+                    }
                     section = 0;
                 } else {
                     // Not a section unit, combine with the single digit before the unit.

@@ -99,22 +99,36 @@ public class TypeKit {
     }
 
     /**
-     * Gets the actual types for a parameterized type.
+     * Recursively resolves parameterized arguments. Arguments that cannot be resolved retain their original types.
      *
      * @param type              The containing type.
      * @param parameterizedType The parameterized type.
      * @return The actual type.
      */
-    public static Type getActualType(final Type type, java.lang.reflect.ParameterizedType parameterizedType) {
-        Type[] actualTypeArguments = parameterizedType.getActualTypeArguments();
-        if (TypeKit.hasTypeVariable(actualTypeArguments)) {
-            actualTypeArguments = getActualTypes(type, parameterizedType.getActualTypeArguments());
-            if (ArrayKit.isNotEmpty(actualTypeArguments)) {
-                parameterizedType = new ParameterizedType(actualTypeArguments, parameterizedType.getOwnerType(),
-                        parameterizedType.getRawType());
+    public static Type getActualType(final Type type, final java.lang.reflect.ParameterizedType parameterizedType) {
+
+        final Type[] actualTypeArguments = parameterizedType.getActualTypeArguments();
+
+        Type[] resolvedTypeArguments = null;
+        Type actualTypeArgument;
+        for (int i = 0; i < actualTypeArguments.length; i++) {
+
+            actualTypeArgument = getActualType(type, actualTypeArguments[i]);
+            if (actualTypeArgument != null && actualTypeArgument != actualTypeArguments[i]) {
+                if (null == resolvedTypeArguments) {
+
+                    resolvedTypeArguments = actualTypeArguments.clone();
+                }
+                resolvedTypeArguments[i] = actualTypeArgument;
             }
         }
-        return parameterizedType;
+
+        if (null == resolvedTypeArguments) {
+            return parameterizedType;
+        }
+
+        return new ParameterizedType(resolvedTypeArguments, parameterizedType.getOwnerType(),
+                parameterizedType.getRawType());
     }
 
     /**

@@ -1164,35 +1164,31 @@ public class MathKit extends NumberValidator {
     }
 
     /**
-     * Generates an array of integers within a range with a given step.
+     * Generates an inclusive integer range in the direction from start to end, using the absolute step magnitude.
      *
      * @param startInclude The inclusive start number.
-     * @param stopIncluded The exclusive end number.
-     * @param step         The step increment.
+     * @param stopIncluded The inclusive end bound, included only when reached by a whole number of steps.
+     * @param step         The step magnitude; zero is treated as one and negative steps use their absolute value.
      * @return The array of integers.
+     * @throws IllegalArgumentException if the required array length exceeds Integer.MAX_VALUE
      */
-    public static int[] range(int startInclude, int stopIncluded, int step) {
-        if (startInclude > stopIncluded) {
-            final int tmp = startInclude;
-            startInclude = stopIncluded;
-            stopIncluded = tmp;
-        }
+    public static int[] range(final int startInclude, final int stopIncluded, int step) {
 
-        if (step <= 0) {
+        if (step == 0) {
             step = 1;
         }
 
-        final int deviation = stopIncluded + 1 - startInclude;
-        int length = deviation / step;
-        if (deviation % step != 0) {
-            length += 1;
+        final long distance = (long) stopIncluded - startInclude;
+        final long stride = Math.abs((long) step);
+        final long size = Math.abs(distance) / stride + 1;
+        Assert.isTrue(size <= Integer.MAX_VALUE, "Range is too large for an array");
+
+        final int[] values = new int[(int) size];
+        final long increment = distance < 0 ? -stride : stride;
+        for (int i = 0; i < values.length; i++) {
+            values[i] = (int) (startInclude + i * increment);
         }
-        final int[] range = new int[length];
-        for (int i = 0; i < length; i++) {
-            range[i] = startInclude;
-            startInclude += step;
-        }
-        return range;
+        return values;
     }
 
     /**
@@ -1435,6 +1431,8 @@ public class MathKit extends NumberValidator {
             return (BigInteger) number;
         } else if (number instanceof Long) {
             return BigInteger.valueOf((Long) number);
+        } else if (number instanceof BigDecimal || number instanceof Double || number instanceof Float) {
+            return toBigDecimal(number).toBigInteger();
         }
 
         return toBigInteger(number.longValue());

@@ -24,7 +24,6 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Objects;
 
-import org.miaixz.bus.core.center.CollectionValidator;
 import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.xyz.MathKit;
@@ -200,17 +199,27 @@ public class IteratorValidator {
     }
 
     /**
-     * Checks if any string in the given {@link Iterable} of {@link CharSequence} is blank.
+     * Checks whether any string is blank using a single iterator.
      *
-     * @param args the {@link Iterable} of {@link CharSequence} to check
-     * @return {@code true} if the iterable is empty or contains any blank string, {@code false} otherwise
+     * @param strings the strings to check; null and empty iterables return true
+     * @return whether the iterable is empty or any string satisfies the condition
      */
-    public static boolean hasBlank(final Iterable<? extends CharSequence> args) {
-        if (CollectionValidator.isEmpty(args)) {
+    public static boolean hasBlank(final Iterable<? extends CharSequence> strings) {
+        return hasBlank(strings == null ? null : strings.iterator());
+    }
+
+    /**
+     * Checks whether any remaining string is blank. The iterator is consumed until the result is known.
+     *
+     * @param strings the iterator to check; null and exhausted iterators return true
+     * @return whether the iterator is empty or any remaining string satisfies the condition
+     */
+    public static boolean hasBlank(final Iterator<? extends CharSequence> strings) {
+        if (strings == null || !strings.hasNext()) {
             return true;
         }
-        for (final CharSequence text : args) {
-            if (StringKit.isBlank(text)) {
+        while (strings.hasNext()) {
+            if (StringKit.isBlank(strings.next())) {
                 return true;
             }
         }
@@ -244,17 +253,28 @@ public class IteratorValidator {
     }
 
     /**
-     * Checks if all strings in the given {@link Iterable} of {@link CharSequence} are blank.
+     * Checks whether all strings are blank using a single iterator.
      *
-     * @param args the {@link Iterable} of {@link CharSequence} to check
-     * @return {@code true} if all strings are blank or the iterable is empty, {@code false} otherwise
+     * @param strings the strings to check; null and empty iterables return true
+     * @return whether all strings satisfy the condition
      */
-    public static boolean isAllBlank(final Iterable<? extends CharSequence> args) {
-        if (CollectionValidator.isNotEmpty(args)) {
-            for (final CharSequence text : args) {
-                if (StringKit.isNotBlank(text)) {
-                    return false;
-                }
+    public static boolean isAllBlank(final Iterable<? extends CharSequence> strings) {
+        return isAllBlank(strings == null ? null : strings.iterator());
+    }
+
+    /**
+     * Checks whether all remaining strings are blank. The iterator is consumed until the result is known.
+     *
+     * @param strings the iterator to check; null and exhausted iterators return true
+     * @return whether all remaining strings satisfy the condition
+     */
+    public static boolean isAllBlank(final Iterator<? extends CharSequence> strings) {
+        if (strings == null || !strings.hasNext()) {
+            return true;
+        }
+        while (strings.hasNext()) {
+            if (!StringKit.isBlank(strings.next())) {
+                return false;
             }
         }
         return true;
@@ -379,6 +399,62 @@ public class IteratorValidator {
             }
         }
         // If all element occurrence count comparisons satisfy the sub-collection relationship, return true.
+        return true;
+    }
+
+    /**
+     * Checks whether any string is empty using a single iterator.
+     *
+     * @param strings the strings to check; null and empty iterables return true
+     * @return whether the iterable is empty or any string satisfies the condition
+     */
+    public static boolean hasEmpty(final Iterable<? extends CharSequence> strings) {
+        return hasEmpty(strings == null ? null : strings.iterator());
+    }
+
+    /**
+     * Checks whether any remaining string is empty. The iterator is consumed until the result is known.
+     *
+     * @param strings the iterator to check; null and exhausted iterators return true
+     * @return whether the iterator is empty or any remaining string satisfies the condition
+     */
+    public static boolean hasEmpty(final Iterator<? extends CharSequence> strings) {
+        if (strings == null || !strings.hasNext()) {
+            return true;
+        }
+        while (strings.hasNext()) {
+            if (StringKit.isEmpty(strings.next())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks whether all strings are empty using a single iterator.
+     *
+     * @param strings the strings to check; null and empty iterables return true
+     * @return whether all strings satisfy the condition
+     */
+    public static boolean isAllEmpty(final Iterable<? extends CharSequence> strings) {
+        return isAllEmpty(strings == null ? null : strings.iterator());
+    }
+
+    /**
+     * Checks whether all remaining strings are empty. The iterator is consumed until the result is known.
+     *
+     * @param strings the iterator to check; null and exhausted iterators return true
+     * @return whether all remaining strings satisfy the condition
+     */
+    public static boolean isAllEmpty(final Iterator<? extends CharSequence> strings) {
+        if (strings == null || !strings.hasNext()) {
+            return true;
+        }
+        while (strings.hasNext()) {
+            if (!StringKit.isEmpty(strings.next())) {
+                return false;
+            }
+        }
         return true;
     }
 

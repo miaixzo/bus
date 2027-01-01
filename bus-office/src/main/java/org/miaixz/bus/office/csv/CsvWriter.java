@@ -253,7 +253,7 @@ public class CsvWriter implements Closeable, Flushable, Serializable {
      * @throws InternalException If an I/O error occurs.
      */
     public CsvWriter write(final Iterable<?> lines) throws InternalException {
-        if (CollKit.isNotEmpty(lines)) {
+        if (null != lines) {
             for (final Object values : lines) {
                 appendLine(Convert.toStringArray(values));
             }
@@ -309,7 +309,7 @@ public class CsvWriter implements Closeable, Flushable, Serializable {
             final Iterable<T> beans,
             final boolean writeHeaderLine,
             final String... properties) {
-        if (CollKit.isNotEmpty(beans)) {
+        if (null != beans) {
             boolean isFirst = writeHeaderLine;
             Map<String, Object> map;
             for (final Object bean : beans) {

@@ -974,13 +974,6 @@
         {
           "name": "nextMatchAfter",
           "parameterTypes": [
-            "int[]",
-            "java.util.TimeZone"
-          ]
-        },
-        {
-          "name": "nextMatchAfter",
-          "parameterTypes": [
             "java.util.Calendar"
           ]
         },
@@ -997,6 +990,13 @@
         {
           "name": "toString",
           "parameterTypes": []
+        },
+        {
+          "name": "nextMatch",
+          "parameterTypes": [
+            "org.miaixz.bus.tempus.pattern.matcher.PatternMatcher",
+            "java.util.Calendar"
+          ]
         }
       ]
     },
@@ -1235,6 +1235,13 @@
         {
           "name": "toString",
           "parameterTypes": []
+        },
+        {
+          "name": "getMax",
+          "parameterTypes": [
+            "int[]",
+            "int"
+          ]
         }
       ]
     },

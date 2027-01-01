@@ -2340,8 +2340,15 @@
             "int",
             "long"
           ]
+        },
+        {
+          "name": "writeObject",
+          "parameterTypes": [
+            "java.io.ObjectOutputStream"
+          ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.file.LFUFileCache",
@@ -2367,7 +2374,12 @@
             "long"
           ]
         }
-      ]
+      ],
+      "serializable": true
+    },
+    {
+      "type": "org.miaixz.bus.core.cache.file.LFUFileCache$1",
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.file.LRUFileCache",
@@ -2393,7 +2405,12 @@
             "long"
           ]
         }
-      ]
+      ],
+      "serializable": true
+    },
+    {
+      "type": "org.miaixz.bus.core.cache.file.LRUFileCache$1",
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.GlobalPruneTimer",
@@ -2413,8 +2430,15 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "readObject",
+          "parameterTypes": [
+            "java.io.ObjectInputStream"
+          ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.CacheObject",
@@ -2427,7 +2451,8 @@
             "long"
           ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.CacheObjectIterator",
@@ -2485,7 +2510,8 @@
             "long"
           ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.LockedCache",
@@ -2494,7 +2520,8 @@
           "name": "<init>",
           "parameterTypes": []
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.LRUCache",
@@ -2512,7 +2539,26 @@
             "long"
           ]
         }
-      ]
+      ],
+      "serializable": true
+    },
+    {
+      "type": {
+        "lambda": {
+          "declaringClass": "org.miaixz.bus.core.cache.provider.LRUCache",
+          "declaringMethod": {
+            "name": "<init>",
+            "parameterTypes": [
+              "int",
+              "long"
+            ]
+          },
+          "interfaces": [
+            "org.miaixz.bus.core.center.function.ConsumerX"
+          ]
+        }
+      },
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.NoCache",
@@ -2570,7 +2616,8 @@
             "java.util.Map"
           ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.TimedReentrantCache",
@@ -2588,7 +2635,8 @@
             "java.util.Map"
           ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.WeakCache",
@@ -2752,6 +2800,12 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "getTimeInDays",
+          "parameterTypes": [
+            "java.util.Calendar"
+          ]
         }
       ]
     },
@@ -5356,6 +5410,54 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "hasEmpty",
+          "parameterTypes": [
+            "java.lang.Iterable"
+          ]
+        },
+        {
+          "name": "hasEmpty",
+          "parameterTypes": [
+            "java.util.Iterator"
+          ]
+        },
+        {
+          "name": "hasBlank",
+          "parameterTypes": [
+            "java.lang.Iterable"
+          ]
+        },
+        {
+          "name": "hasBlank",
+          "parameterTypes": [
+            "java.util.Iterator"
+          ]
+        },
+        {
+          "name": "isAllEmpty",
+          "parameterTypes": [
+            "java.lang.Iterable"
+          ]
+        },
+        {
+          "name": "isAllEmpty",
+          "parameterTypes": [
+            "java.util.Iterator"
+          ]
+        },
+        {
+          "name": "isAllBlank",
+          "parameterTypes": [
+            "java.lang.Iterable"
+          ]
+        },
+        {
+          "name": "isAllBlank",
+          "parameterTypes": [
+            "java.util.Iterator"
+          ]
         }
       ]
     },
@@ -6074,7 +6176,8 @@
             "int"
           ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.center.map.FunctionKeyMap",
@@ -6929,6 +7032,10 @@
             "org.miaixz.bus.core.center.map.MapBuilder",
             "org.miaixz.bus.core.center.function.FunctionX"
           ]
+        },
+        {
+          "name": "clone",
+          "parameterTypes": []
         }
       ]
     },
@@ -8460,6 +8567,18 @@
           "parameterTypes": [
             "java.lang.CharSequence"
           ]
+        },
+        {
+          "name": "passport",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
+        },
+        {
+          "name": "creditCode",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
         }
       ]
     },
@@ -8481,6 +8600,18 @@
         },
         {
           "name": "macAddress",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
+        },
+        {
+          "name": "passport",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
+        },
+        {
+          "name": "creditCode",
           "parameterTypes": [
             "java.lang.CharSequence"
           ]
@@ -10267,6 +10398,24 @@
             "java.lang.String",
             "org.miaixz.bus.core.io.unit.DataSize"
           ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ],
+      "fields": [
+        {
+          "name": "PETABYTES"
+        },
+        {
+          "name": "EXABYTES"
         }
       ]
     },
@@ -11405,6 +11554,12 @@
       "fields": [
         {
           "name": "MAC_ADDRESS"
+        },
+        {
+          "name": "CREDIT_CODE"
+        },
+        {
+          "name": "PASSPORT"
         }
       ],
       "methods": [
@@ -15232,7 +15387,8 @@
             "java.lang.Object"
           ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.lang.mutable.MutablePair",
@@ -16009,8 +16165,13 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "readResolve",
+          "parameterTypes": []
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.lang.thread.lock.NoReadWriteLock",
@@ -17451,6 +17612,18 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "hasBlank",
+          "parameterTypes": [
+            "java.lang.Iterable"
+          ]
+        },
+        {
+          "name": "isAllBlank",
+          "parameterTypes": [
+            "java.lang.Iterable"
+          ]
         }
       ]
     },

@@ -389,7 +389,15 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
         /**
          * For MAC addresses, retaining the first three octets.
          */
-        MAC_ADDRESS
+        MAC_ADDRESS,
+        /**
+         * For unified social credit codes, retaining the first and last four characters.
+         */
+        CREDIT_CODE,
+        /**
+         * For passport numbers, retaining the first and last two characters.
+         */
+        PASSPORT
 
     }
 

@@ -285,8 +285,8 @@ public class NumberConverter extends AbstractConverter implements MatcherConvert
      * @return the result
      */
     private static BigInteger toBigInteger(final Object value, final FunctionX<Object, String> toStrFunc) {
-        if (value instanceof Long) {
-            return BigInteger.valueOf((Long) value);
+        if (value instanceof Number) {
+            return MathKit.toBigInteger((Number) value);
         } else if (value instanceof Boolean) {
             return (boolean) value ? BigInteger.ONE : BigInteger.ZERO;
         }

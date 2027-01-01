@@ -169,7 +169,7 @@ public class DataSize implements Comparable<DataSize> {
      * "http://stackoverflow.com/questions/3263892/format-file-size-as-mb-gb-etc">http://stackoverflow.com/questions/3263892/format-file-size-as-mb-gb-etc</a>
      *
      * @param size      The size in bytes.
-     * @param scale     The number of decimal places to round to.
+     * @param scale     The maximum number of decimal places; negative values are treated as zero.
      * @param unitNames An array of unit names (e.g., {"B", "KB", "MB"}).
      * @param delimiter The string to use as a separator between the numeric value and the unit.
      * @return A human-readable string representation of the size.
@@ -178,9 +178,17 @@ public class DataSize implements Comparable<DataSize> {
         if (size <= 0) {
             return Symbol.ZERO;
         }
-        final int digitGroups = Math.min(unitNames.length - 1, (int) (Math.log10(size) / Math.log10(1024)));
-        return new DecimalFormat("#,##0." + StringKit.repeat(Symbol.C_HASH, scale))
-                .format(size / Math.pow(1024, digitGroups)) + delimiter + unitNames[digitGroups];
+        final int decimals = Math.max(0, scale);
+        int digitGroups = Math.min(unitNames.length - 1, (int) (Math.log10(size) / Math.log10(1024)));
+        double value = size / Math.pow(1024, digitGroups);
+        final DecimalFormat format = new DecimalFormat("#,##0." + StringKit.repeat(Symbol.C_HASH, decimals));
+        // Only values near the next unit can round up; keep decimal arithmetic off the normal formatting path.
+        if (digitGroups < unitNames.length - 1 && value >= 1023.5 && new BigDecimal(value)
+                .setScale(decimals, format.getRoundingMode()).compareTo(BigDecimal.valueOf(1024)) >= 0) {
+            value /= 1024;
+            digitGroups++;
+        }
+        return format.format(value) + delimiter + unitNames[digitGroups];
     }
 
     /**

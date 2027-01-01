@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.core.lang.thread.lock;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.Lock;
@@ -26,11 +28,19 @@ import java.util.concurrent.locks.Lock;
 /**
  * A no-operation implementation of the {@link Lock} interface. This class provides a "lock" that does not actually
  * perform any locking or synchronization. It can be useful in scenarios where a {@link Lock} interface is required but
- * no actual locking behavior is desired, for example, as a placeholder or in single-threaded contexts.
+ * no actual locking behavior is desired, for example, as a placeholder or in single-threaded contexts. Serializing an
+ * exact NoLock instance restores INSTANCE. Subclasses retain their own serialization identity because the
+ * singleton-resolution hook is private.
  *
  * @author Kimi Liu
  */
-public class NoLock implements Lock {
+public class NoLock implements Lock, Serializable {
+
+    /**
+     * Serialization version for the stateless lock representation.
+     */
+    @Serial
+    private static final long serialVersionUID = 2538109293151L;
 
     /**
      * A singleton instance of {@code NoLock}.
@@ -97,6 +107,16 @@ public class NoLock implements Lock {
      */
     @Override
     public void unlock() {
+    }
+
+    /**
+     * Restores the canonical no-op lock so identity-based cache loading coordination remains enabled.
+     *
+     * @return the current singleton lock
+     */
+    @Serial
+    private Object readResolve() {
+        return INSTANCE;
     }
 
 }

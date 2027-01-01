@@ -218,7 +218,11 @@ public class Images implements Flushable, Serializable {
      * @return A new {@code Images} instance.
      */
     public static Images from(final Path imagePath) {
-        return from(imagePath.toFile());
+        try (final InputStream in = java.nio.file.Files.newInputStream(imagePath)) {
+            return from(in);
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
     }
 
     /**

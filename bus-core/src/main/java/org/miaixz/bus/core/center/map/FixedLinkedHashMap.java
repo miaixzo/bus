@@ -47,7 +47,7 @@ public class FixedLinkedHashMap<K, V> extends LinkedHashMap<K, V> {
     private static final long serialVersionUID = 2535836359801L;
 
     /**
-     * The maximum capacity of the map. When the size exceeds this, the eldest entry is removed.
+     * The maximum entry count; zero means unlimited. Positive limits evict the least recently used entries.
      */
     private int capacity;
 
@@ -59,7 +59,7 @@ public class FixedLinkedHashMap<K, V> extends LinkedHashMap<K, V> {
     /**
      * Constructs a {@code FixedLinkedHashMap} with the specified capacity.
      *
-     * @param capacity The maximum number of entries the map can hold.
+     * @param capacity The maximum number of entries, or zero for no limit.
      * @throws IllegalArgumentException if the capacity is negative
      */
     public FixedLinkedHashMap(final int capacity) {
@@ -96,7 +96,7 @@ public class FixedLinkedHashMap<K, V> extends LinkedHashMap<K, V> {
      * Sets the maximum capacity and immediately removes excess entries in least-recently-used order. The bound is
      * restored before removal listeners are notified.
      *
-     * @param capacity The new capacity.
+     * @param capacity The new capacity, or zero for no limit.
      * @throws IllegalArgumentException if capacity is negative
      * @throws RuntimeException         if a removal listener fails after the bound has been restored and remaining
      *                                  notifications have been attempted
@@ -125,7 +125,7 @@ public class FixedLinkedHashMap<K, V> extends LinkedHashMap<K, V> {
      * @throws RuntimeException if at least one listener callback fails; later failures are suppressed on the first
      */
     private void removeExcessEntries() {
-        if (size() <= capacity) {
+        if (capacity == 0 || size() <= capacity) {
             return;
         }
         final ConsumerX<Entry<K, V>> listener = removeListener;

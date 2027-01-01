@@ -23,7 +23,6 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.Stack;
 
-import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.CharKit;
 import org.miaixz.bus.core.xyz.MathKit;
@@ -39,11 +38,6 @@ import org.miaixz.bus.core.xyz.StringKit;
  * @author Kimi Liu
  */
 public class Calculator {
-
-    /**
-     * The stack used to store the postfix expression (Reverse Polish Notation).
-     */
-    private final Stack<String> postfixStack = new Stack<>();
 
     /**
      * Operator priorities, indexed by the operator's ASCII value minus 40.
@@ -78,33 +72,32 @@ public class Calculator {
      * @return The result of the calculation.
      */
     public double calculate(final String expression) {
-        prepare(transform(expression));
+        final Stack<String> postfixStack = prepare(transform(expression));
 
         final Stack<String> resultStack = new Stack<>();
-        Collections.reverse(postfixStack); // Reverse the list view to process from start to end (Shunting Yard output)
+        Collections.reverse(postfixStack);
         String firstValue, secondValue, currentOp;
         while (!postfixStack.isEmpty()) {
             currentOp = postfixStack.pop();
-            if (!isOperator(currentOp.charAt(0))) {
-                // If it's not an operator, push it onto the operand stack
-                currentOp = currentOp.replace(Symbol.TILDE, Symbol.MINUS);
+            if ("~".equals(currentOp)) {
+                resultStack.push(MathKit.toBigDecimal(resultStack.pop().replace("~", "-")).negate().toString());
+            } else if (!isOperator(currentOp.charAt(0))) {
+                currentOp = currentOp.replace("~", "-");
                 resultStack.push(currentOp);
             } else {
-                // If it's an operator, pop two values from the operand stack for calculation
                 secondValue = resultStack.pop();
                 firstValue = resultStack.pop();
 
-                // Change the temporary negative sign marker back to a standard minus sign
-                firstValue = firstValue.replace(Symbol.TILDE, Symbol.MINUS);
-                secondValue = secondValue.replace(Symbol.TILDE, Symbol.MINUS);
+                firstValue = firstValue.replace("~", "-");
+                secondValue = secondValue.replace("~", "-");
 
                 final BigDecimal tempResult = calculate(firstValue, secondValue, currentOp.charAt(0));
                 resultStack.push(tempResult.toString());
             }
         }
 
-        // If multiple numbers remain, it may be due to omitted multiplication, e.g., (1+2)3 -> 3 * 3
-        return MathKit.mul(resultStack.toArray(Normal.EMPTY_STRING_ARRAY)).doubleValue();
+        return MathKit.mul(resultStack.toArray(new String[0])).doubleValue();
+
     }
 
     /**
@@ -192,32 +185,36 @@ public class Calculator {
      * Prepares the data by converting the infix expression to a postfix stack (Shunting Yard Algorithm).
      *
      * @param expression The expression to prepare.
+     * @return A call-local postfix stack, never shared across evaluations.
      */
-    private void prepare(final String expression) {
+    private Stack<String> prepare(final String expression) {
+        final Stack<String> postfixStack = new Stack<>();
         final Stack<Character> opStack = new Stack<>();
-        opStack.push(Symbol.C_COMMA); // Push a comma sentinel to the stack bottom (lowest priority)
+        opStack.push(',');
         final char[] arr = expression.toCharArray();
-        int currentIndex = 0; // Start index of the current number substring
-        int count = 0; // Length of the current number substring
+        int currentIndex = 0;
+        int count = 0;
         char currentOp, peekOp;
         for (int i = 0; i < arr.length; i++) {
             currentOp = arr[i];
-            if (isOperator(currentOp)) { // If current char is an operator
+            if (currentOp == '~' && count == 0 && i + 1 < arr.length && arr[i + 1] == '(') {
+                opStack.push(currentOp);
+                currentIndex = i + 1;
+            } else if (isOperator(currentOp)) {
                 if (count > 0) {
-                    // Push the number preceding the operator to the output stack
                     postfixStack.push(new String(arr, currentIndex, count));
                 }
                 peekOp = opStack.peek();
-                if (currentOp == Symbol.C_PARENTHESE_RIGHT) {
-                    // Pop operators to output until a left parenthesis is found
-                    while (opStack.peek() != Symbol.C_PARENTHESE_LEFT) {
+                if (currentOp == ')') {
+                    while (opStack.peek() != '(') {
                         postfixStack.push(String.valueOf(opStack.pop()));
                     }
-                    opStack.pop(); // Discard the left parenthesis
+                    opStack.pop();
+                    if (opStack.peek() == '~') {
+                        postfixStack.push(String.valueOf(opStack.pop()));
+                    }
                 } else {
-                    // Push operators with higher or equal precedence from opStack to output
-                    while (currentOp != Symbol.C_PARENTHESE_LEFT && peekOp != Symbol.C_COMMA
-                            && compare(currentOp, peekOp)) {
+                    while (currentOp != '(' && peekOp != ',' && compare(currentOp, peekOp)) {
                         postfixStack.push(String.valueOf(opStack.pop()));
                         peekOp = opStack.peek();
                     }
@@ -229,15 +226,15 @@ public class Calculator {
                 count++;
             }
         }
-        // Push the last number if exists
-        if (count > 1 || (count == 1 && currentIndex < arr.length && !isOperator(arr[currentIndex]))) {// 最后一个字符不是括号或者其他运算符的则加入后缀式栈中
+
+        if (count > 1 || (count == 1 && currentIndex < arr.length && !isOperator(arr[currentIndex]))) {
             postfixStack.push(new String(arr, currentIndex, count));
         }
 
-        // Pop remaining operators
-        while (opStack.peek() != Symbol.C_COMMA) {
+        while (opStack.peek() != ',') {
             postfixStack.push(String.valueOf(opStack.pop()));
         }
+        return postfixStack;
     }
 
     /**
@@ -251,78 +248,63 @@ public class Calculator {
      */
     private static String transform(String expression) {
         expression = StringKit.cleanBlank(expression);
-        expression = StringKit.removeSuffix(expression, Symbol.EQUAL);
+        expression = StringKit.removeSuffix(expression, "=");
         final char[] arr = expression.toCharArray();
 
         final StringBuilder out = new StringBuilder(arr.length);
         for (int i = 0; i < arr.length; i++) {
             final char c = arr[i];
 
-            // Treat 'x' or 'X' as multiplication operator '*'
             if (CharKit.equals(c, 'x', true)) {
-                out.append(Symbol.C_STAR);
+                out.append('*');
                 continue;
             }
 
-            // If it's '+' or '-', determine if it's a sign (scientific notation), a binary operator, or a unary
-            // operator
-            if (c == Symbol.C_PLUS || c == Symbol.C_MINUS) {
-                // If the previous character written was 'e' or 'E', treat this as a sign for scientific notation
+            if (c == '+' || c == '-') {
+
                 final int outLen = out.length();
                 if (outLen > 0) {
                     final char prevOut = out.charAt(outLen - 1);
                     if (prevOut == 'e' || prevOut == 'E') {
-                        // After e/E:
-                        // '+' can be safely discarded (1e+3 == 1e3)
-                        // '-' must be kept but should not be treated as a binary operator, so replace with '~'
-                        // temporarily
-                        if (c == Symbol.C_MINUS) {
-                            out.append(Symbol.C_TILDE);
+
+                        if (c == '-') {
+                            out.append('~');
                         }
                         continue;
                     }
                 }
 
-                // Find the previous non-whitespace character in the original string to check for unary context
                 int j = i - 1;
                 while (j >= 0 && Character.isWhitespace(arr[j]))
                     j--;
                 final boolean unaryContext = (j < 0) || isPrevCharOperatorOrLeftParen(arr[j]);
 
                 if (unaryContext) {
-                    // Collect consecutive unary + or - (e.g., --+ - -> merge into a single net sign)
+
                     int k = i;
                     int minusCount = 0;
-                    while (k < arr.length && (arr[k] == Symbol.C_PLUS || arr[k] == Symbol.C_MINUS)) {
-                        if (arr[k] == Symbol.C_MINUS)
+                    while (k < arr.length && (arr[k] == '+' || arr[k] == '-')) {
+                        if (arr[k] == '-')
                             minusCount++;
                         k++;
                     }
                     final boolean netNegative = (minusCount % 2 == 1);
                     if (netNegative) {
-                        // Mark unary minus with '~' (compatible with original implementation)
-                        out.append(Symbol.C_TILDE);
+
+                        out.append('~');
                     }
                     i = k - 1;
                 } else {
-                    // Binary operator, write + or - directly
+
                     out.append(c);
                 }
                 continue;
             }
-            // Append other characters (digits, letters, parentheses, e, E, decimal points, etc.) directly
+
             out.append(c);
         }
 
-        // Special handling: if it starts with "~(", convert it to "0-(" (handled as 0 minus group)
-        final String result = out.toString();
-        final char[] resArr = result.toCharArray();
-        if (resArr.length >= 2 && resArr[0] == Symbol.C_TILDE && resArr[1] == Symbol.C_PARENTHESE_LEFT) {
-            resArr[0] = Symbol.C_MINUS;
-            return Symbol.ZERO + new String(resArr);
-        } else {
-            return result;
-        }
+        return out.toString();
     }
 
 }
