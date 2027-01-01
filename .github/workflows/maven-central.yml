@@ -19,7 +19,7 @@
 # Publish Bus artifacts from a version tag or a manual module selection.
 #
 # The build job validates the revision, installs local prerequisites and verifies the selected
-# modules with the pinned Maven distribution. It transfers one unsigned ZIP through the workflow
+# modules with the runner's Maven installation. It transfers one unsigned ZIP through the workflow
 # artifact store and passes the expected SHA-256 digest separately as a job output.
 # Use the commit time for reproducible JAR entries and generated documentation
 # so a later tag can compare its artifacts with earlier independent builds.
@@ -34,14 +34,17 @@
 # A complete tag reconciles earlier batches against the same commit and unsigned bytes.
 # Only missing modules are signed. A fully covered tag rechecks visibility without uploading.
 # Preserve the original build for retries for the repository retention period.
-# Retry only failed jobs to reuse the original unsigned archive and deployment ID.
+# Retry failed jobs to reuse the original unsigned archive and deployment ID.
+# A matching receipt skips key import, signing and upload. The tag still requires
+# a PUBLISHED deployment and successful repository checks for every module.
 # The publish job reads retained submission evidence across runs. Only the separate
 # GitHub release job needs write permission after all three publication checks pass.
 # If Central published a batch but its receipt was lost, dispatch the same commit
 # and module selection with the original run ID and deployment ID. Recovery verifies
 # retained evidence and repository bytes without signing or uploading a new bundle.
-# A missing or expired intent cannot prove that a POST was skipped. Stop retries and
-# reconcile the originating run, Portal deployment and public file digests before proceeding.
+# If both records are gone, a full tag may reuse one matching PUBLISHED deployment
+# after checking its coordinates and every repository file against the rebuilt archive.
+# Missing evidence never authorizes resubmission of an uncertain upload.
 
 name: Maven Central
 
@@ -66,9 +69,6 @@ on:
   push:
     tags:
       - '*.*.*'
-
-env:
-  JAVA_VERSION: '25'
 
 permissions:
   contents: read
@@ -95,7 +95,7 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
+          java-version: &release-java '25'
           cache: maven
 
       - name: Build Project
@@ -146,14 +146,6 @@ jobs:
       - name: Print Banner
         run: cat .github/scripts/banner.txt
 
-      - name: Import Release Signing Key
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
-          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
-          gpg-passphrase: MAVEN_GPG_PASSPHRASE
-
       - name: Set Up Node.js
         uses: actions/setup-node@v5
         with:
@@ -172,6 +164,8 @@ jobs:
         id: publish
         uses: ./.github/actions/maven-central
         with:
+          java-version: *release-java
+          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
           recovery: ${{ inputs.recovery || '' }}
           modules: ${{ needs.build.outputs.modules }}
           archive: ${{ runner.temp }}/release/unsigned.zip

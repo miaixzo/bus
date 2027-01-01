@@ -65,13 +65,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const cp = require('node:child_process');
-const {root,info,compare,numericVersion,metadataVersion,check,exists,executable} = require('./bundle.cjs');
-const utf8 = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+const {root, info, compare, numericVersion, metadataVersion, check, exists, executable} = require('./bundle.cjs');
+const utf8 = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true});
 
 /**
  * Only these member lists are sorted during comparison. Parameter and proxy order is significant.
  */
-const groups = ['fields','methods','queriedMethods'];
+const groups = ['fields', 'methods', 'queriedMethods'];
 
 /**
  * Sort object keys and member lists for comparison without mutating the input.
@@ -111,7 +111,7 @@ const stringify = x => JSON.stringify(stable(x));
  */
 function registrationKey(row) {
     if (!('reason' in row)) return stringify(row);
-    const {reason,...registration} = row;
+    const {reason, ...registration} = row;
     return stringify(registration);
 }
 
@@ -136,10 +136,10 @@ function declarations(r) {
  */
 function compareVersion(a, b) {
     const left = a.match(/\d+|\D+/g) || [], right = b.match(/\d+|\D+/g) || [];
-    for (let i=0; i<Math.min(left.length,right.length); i++) {
+    for (let i = 0; i < Math.min(left.length, right.length); i++) {
         const l = left[i], r = right[i];
         const ln = /^\d/.test(l), rn = /^\d/.test(r);
-        const delta = ln !== rn ? (ln ? -1 : 1) : ln ? compare(BigInt(l),BigInt(r)) : compare(l,r);
+        const delta = ln !== rn ? (ln ? -1 : 1) : ln ? compare(BigInt(l), BigInt(r)) : compare(l, r);
         if (delta) return delta;
     }
     return left.length - right.length;
@@ -164,10 +164,11 @@ function* options(source, seen = new Map()) {
      * @param {string} key Scalar option identity.
      * @param {string} value Effective value including any JVM option prefix.
      */
-    function scalar(key,value) {
-        check(value && (!seen.has(key) || seen.get(key) === value),'Invalid or conflicting native option '+key);
-        seen.set(key,value);
+    function scalar(key, value) {
+        check(value && (!seen.has(key) || seen.get(key) === value), 'Invalid or conflicting native option ' + key);
+        seen.set(key, value);
     }
+
     /**
      * Decode one Java Properties token after separating the raw key and value.
      * Escaped separators participate in the token, including Unicode escapes.
@@ -176,50 +177,51 @@ function* options(source, seen = new Map()) {
      * @returns {string} Characters after Java escape processing.
      */
     function decode(token) {
-        return token.replace(/\\(u[\da-fA-F]{4}|[\s\S])/g,(_,code) => {
-            if (code.length === 5) return String.fromCharCode(parseInt(code.slice(1),16));
-            check(code !== 'u','Invalid Unicode escape in native properties');
-            return ({n:'\n',r:'\r',t:'\t',f:'\f'})[code] ?? code;
+        return token.replace(/\\(u[\da-fA-F]{4}|[\s\S])/g, (_, code) => {
+            if (code.length === 5) return String.fromCharCode(parseInt(code.slice(1), 16));
+            check(code !== 'u', 'Invalid Unicode escape in native properties');
+            return ({n: '\n', r: '\r', t: '\t', f: '\f'})[code] ?? code;
         });
     }
 
     const text = source.trimEnd();
-    check((text.match(/\\+$/)?.[0].length || 0) % 2 === 0,'Incomplete native properties continuation');
+    check((text.match(/\\+$/)?.[0].length || 0) % 2 === 0, 'Incomplete native properties continuation');
     let continued = false;
     for (const raw of source.split(/\r\n?|\n/)) {
-        const part = raw.replace(/^[ \t\f]+/,'');
+        const part = raw.replace(/^[ \t\f]+/, '');
         if (!continued && (!part || /^[#!]/.test(part))) continue;
         line += part;
         continued = (part.match(/\\+$/)?.[0].length || 0) % 2 !== 0;
         if (continued) {
-            line = line.slice(0,-1);
+            line = line.slice(0, -1);
             continue;
         }
         let end = 0;
         while (end < line.length && !/[ \t\f:=]/.test(line[end])) {
             end += line[end] === '\\' ? 2 : 1;
         }
-        const key = decode(line.slice(0,end));
-        const value = decode(line.slice(end).replace(/^[ \t\f]*[:=]?[ \t\f]*/,'')).trim();
+        const key = decode(line.slice(0, end));
+        const value = decode(line.slice(end).replace(/^[ \t\f]*[:=]?[ \t\f]*/, '')).trim();
         line = '';
-        check(key,'Empty native property name');
-        check(!values.has(key),'Duplicate '+key+' property');
-        check(value,'Empty native '+key+' property');
-        if (!['Args','JavaArgs','ImageName'].includes(key)) {
+        check(key, 'Empty native property name');
+        check(!values.has(key), 'Duplicate ' + key + ' property');
+        check(value, 'Empty native ' + key + ' property');
+        if (!['Args', 'JavaArgs', 'ImageName'].includes(key)) {
             check(!/^(Args|JavaArgs|ImageName)$/i.test(key) && key !== '-H' && key !== '-R' &&
-                !/(?:^|[\s:=])(?:-H:|-R:|--\S)/.test(key+'='+value),
-                'Expected Args for native options: '+key);
-            scalar('property:'+key,value);
-            yield 'property:'+JSON.stringify([key,value]);
+                !/(?:^|[\s:=])(?:-H:|-R:|--\S)/.test(key + '=' + value),
+                'Expected Args for native options: ' + key);
+            scalar('property:' + key, value);
+            yield 'property:' + JSON.stringify([key, value]);
         }
-        values.set(key,value);
+        values.set(key, value);
     }
     const args = values.get('Args'), image = values.get('ImageName');
     if (image) {
-        check(!/\s/.test(image),'Invalid ImageName');
-        scalar('-H:Name',image);
-        yield 'ImageName='+image;
+        check(!/\s/.test(image), 'Invalid ImageName');
+        scalar('-H:Name', image);
+        yield 'ImageName=' + image;
     }
+
     /**
      * Compare JVM options across JavaArgs and forwarded -J arguments. Keep the
      * image builder's system properties separate from properties of its JVM.
@@ -228,52 +230,53 @@ function* options(source, seen = new Map()) {
      * @param {string} word One JVM argument without its forwarding prefix.
      */
     function jvm(word) {
-        check(word,'Missing forwarded JVM argument');
+        check(word, 'Missing forwarded JVM argument');
         if (/^-XX:(?:CompileCommand|StartFlightRecording)=/.test(word)) return;
         const key = /^(?:-Xm[sx]|-Xss|-D[^=]+|-XX:[+-]?[^=]+)/.exec(word)?.[0];
-        if (key) scalar('jvm:'+key.replace(/^(-XX:)[+-]/,'$1'),word);
+        if (key) scalar('jvm:' + key.replace(/^(-XX:)[+-]/, '$1'), word);
     }
+
     for (const word of values.get('JavaArgs')?.split(/\s+/) || []) {
         jvm(word);
-        yield 'JavaArgs='+word;
+        yield 'JavaArgs=' + word;
     }
     let unlocked = false;
     for (const word of (args || '').split(/\s+/).filter(Boolean)) {
         if (word.startsWith('-J')) jvm(word.slice(2));
-        else if (/^-D[^=]/.test(word)) scalar(word.split('=',1)[0],word);
-        else if (/^-O(?:[0-9]+|[bsz])$/.test(word)) scalar('-H:Optimize',word.slice(2));
+        else if (/^-D[^=]/.test(word)) scalar(word.split('=', 1)[0], word);
+        else if (/^-O(?:[0-9]+|[bsz])$/.test(word)) scalar('-H:Optimize', word.slice(2));
         const single = /^(-H:(?:Name|Class|Path|Optimize|CCompilerPath|NumberOfThreads)|--(?:target|libc|gc|march|parallelism))=(.*)$/.exec(word);
-        if (single) scalar(single[1],single[2]);
+        if (single) scalar(single[1], single[2]);
         if (/^-H:[+-]UnlockExperimentalVMOptions$/.test(word)) {
-            check(unlocked !== word.includes('+'),'Unbalanced native option '+word);
+            check(unlocked !== word.includes('+'), 'Unbalanced native option ' + word);
             unlocked = !unlocked;
         } else if (/^-[HR]:[+-]/.test(word)) {
-            scalar(word.slice(0,3)+word.slice(4),word[3]);
+            scalar(word.slice(0, 3) + word.slice(4), word[3]);
         }
         if (/^--(?:initialize-at-|features(?:=|$))/.test(word)) {
             const match = /^(--initialize-at-(?:build|run)-time|--features)=(.+)$/.exec(word);
-            check(match,'Invalid native option '+word);
+            check(match, 'Invalid native option ' + word);
             for (const item of match[2].split(',')) {
-                check(item && !item.includes('='),'Invalid native option '+word);
-                const option = match[1]+'='+item;
+                check(item && !item.includes('='), 'Invalid native option ' + word);
+                const option = match[1] + '=' + item;
                 if (match[1] !== '--features') {
-                    scalar('init:'+item,match[1]);
+                    scalar('init:' + item, match[1]);
                 }
                 yield option;
             }
         } else yield word;
     }
-    check(!unlocked,'Unclosed experimental option scope');
+    check(!unlocked, 'Unclosed experimental option scope');
 }
 
 /**
  * Native class flags shared by project-owned and third-party registrations.
  */
-const classFlags = new Set(['unsafeAllocated','serializable','jniAccessible','queryAllDeclaredMethods',
-    'queryAllPublicMethods','queryAllDeclaredConstructors','queryAllPublicConstructors',
-    'allDeclaredConstructors','allPublicConstructors','allDeclaredFields','allPublicFields',
-    'allDeclaredMethods','allPublicMethods','allDeclaredClasses','allPublicClasses','allRecordComponents',
-    'allPermittedSubclasses','allNestMembers','allSigners']);
+const classFlags = new Set(['unsafeAllocated', 'serializable', 'jniAccessible', 'queryAllDeclaredMethods',
+    'queryAllPublicMethods', 'queryAllDeclaredConstructors', 'queryAllPublicConstructors',
+    'allDeclaredConstructors', 'allPublicConstructors', 'allDeclaredFields', 'allPublicFields',
+    'allDeclaredMethods', 'allPublicMethods', 'allDeclaredClasses', 'allPublicClasses', 'allRecordComponents',
+    'allPermittedSubclasses', 'allNestMembers', 'allSigners']);
 
 /**
  * Store matchers separately so registration equality only sees the original JSON.
@@ -290,31 +293,31 @@ const patterns = new WeakMap();
  * @returns {RegExp} Validated resource matcher.
  * @throws {Error} If the pattern contains an empty level or invalid double wildcard.
  */
-function compileGlob(glob,location) {
+function compileGlob(glob, location) {
     const parts = glob.split('/');
-    const invalid = location+': invalid resource glob '+glob;
+    const invalid = location + ': invalid resource glob ' + glob;
     let pattern = '^';
-    for (const [index,part] of parts.entries()) {
-        const last = index === parts.length-1;
-        check(part.length,invalid);
+    for (const [index, part] of parts.entries()) {
+        const last = index === parts.length - 1;
+        check(part.length, invalid);
         if (part === '**') {
-            check(parts[index-1] !== '**',invalid);
+            check(parts[index - 1] !== '**', invalid);
             pattern += last ? '.*' : '(?:[^/]+/)*';
             continue;
         }
         for (let i = 0; i < part.length; i++) {
             let char = part[i];
             if (char === '*') {
-                check(part[i+1] !== '*',invalid);
+                check(part[i + 1] !== '*', invalid);
                 pattern += '[^/]*';
                 continue;
             }
-            if (char === '\\' && part[i+1] === '*') char = part[++i];
-            pattern += char.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&');
+            if (char === '\\' && part[i + 1] === '*') char = part[++i];
+            pattern += char.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
         }
         if (!last) pattern += '/';
     }
-    return new RegExp(pattern+'$');
+    return new RegExp(pattern + '$');
 }
 
 /**
@@ -326,7 +329,7 @@ function compileGlob(glob,location) {
  * @param {string} location File, section and row index for diagnostics.
  * @param {boolean} strict Enforce the supported vocabulary for project-owned metadata.
  */
-function validateRow(section,row,location,strict) {
+function validateRow(section, row, location, strict) {
     check(record(row), location + ': expected an object');
     if ('reason' in row)
         check(typeof row.reason === 'string' || Array.isArray(row.reason) && row.reason.every(value => typeof value === 'string'),
@@ -338,69 +341,69 @@ function validateRow(section,row,location,strict) {
     }
     if (section === 'resources') {
         if (strict) for (const key of Object.keys(row))
-            check(['glob','bundle','condition','locales','module','reason'].includes(key),location+': unknown resource property '+key);
+            check(['glob', 'bundle', 'condition', 'locales', 'module', 'reason'].includes(key), location + ': unknown resource property ' + key);
         const glob = 'glob' in row, bundle = 'bundle' in row;
         check(glob !== bundle && text(glob ? row.glob : row.bundle) &&
             (!('module' in row) || text(row.module)) &&
             (!('locales' in row) || (bundle && strings(row.locales))), location + ': invalid resource');
-        if (glob) patterns.set(row,compileGlob(row.glob,location));
+        if (glob) patterns.set(row, compileGlob(row.glob, location));
         return;
     }
     if (section.startsWith('foreign.')) {
         const direct = section === 'foreign.directUpcalls';
-        const allowed = ['reason','condition','parameterTypes','returnType','options'];
+        const allowed = ['reason', 'condition', 'parameterTypes', 'returnType', 'options'];
         if (direct) {
-            allowed.push('class','method');
-            check(text(row.class) && text(row.method),location+': missing direct upcall target');
+            allowed.push('class', 'method');
+            check(text(row.class) && text(row.method), location + ': missing direct upcall target');
         }
-        if (!direct || 'returnType' in row) check(text(row.returnType),location+': invalid returnType');
-        if (!direct || 'parameterTypes' in row) check(strings(row.parameterTypes),location+': invalid parameterTypes');
+        if (!direct || 'returnType' in row) check(text(row.returnType), location + ': invalid returnType');
+        if (!direct || 'parameterTypes' in row) check(strings(row.parameterTypes), location + ': invalid parameterTypes');
         if (strict) for (const key of Object.keys(row))
-            check(allowed.includes(key),location+': unknown foreign property '+key);
+            check(allowed.includes(key), location + ': unknown foreign property ' + key);
         if ('options' in row) {
-            check(record(row.options),location+': invalid linker options');
-            for (const [key,value] of Object.entries(row.options)) {
-                check(section === 'foreign.downcalls',location+': unsupported upcall option '+key);
-                if (key === 'captureCallState') check(typeof value === 'boolean',location+': invalid captureCallState');
+            check(record(row.options), location + ': invalid linker options');
+            for (const [key, value] of Object.entries(row.options)) {
+                check(section === 'foreign.downcalls', location + ': unsupported upcall option ' + key);
+                if (key === 'captureCallState') check(typeof value === 'boolean', location + ': invalid captureCallState');
                 else if (key === 'critical') check(record(value) && Object.keys(value).every(option =>
-                    option === 'allowHeapAccess' && typeof value[option] === 'boolean'),location+': invalid critical option');
+                    option === 'allowHeapAccess' && typeof value[option] === 'boolean'), location + ': invalid critical option');
                 else if (key === 'firstVariadicArg') check(Number.isInteger(value) && value >= 0 &&
-                    value <= row.parameterTypes.length,location+': invalid firstVariadicArg');
-                else check(!strict,location+': unknown linker option '+key);
+                    value <= row.parameterTypes.length, location + ': invalid firstVariadicArg');
+                else check(!strict, location + ': unknown linker option ' + key);
             }
         }
         return;
     }
-    check(!('type' in row && 'name' in row),location+': ambiguous registration target');
+    check(!('type' in row && 'name' in row), location + ': ambiguous registration target');
     const target = section === 'reflection' ? row.type : row.type ?? row.name;
     check(text(target) || (record(target) && Object.keys(target).length === 1 &&
         ((strings(target.proxy) && target.proxy.length) ||
-        (record(target.lambda) && text(target.lambda.declaringClass) && strings(target.lambda.interfaces)))),
+            (record(target.lambda) && text(target.lambda.declaringClass) && strings(target.lambda.interfaces)))),
         location + ': invalid reflection target');
-    for (const [key,value] of Object.entries(row)) {
+    for (const [key, value] of Object.entries(row)) {
         if (groups.includes(key)) {
-            check(Array.isArray(value),location + ': invalid ' + key);
+            check(Array.isArray(value), location + ': invalid ' + key);
             const signatures = new Set();
             for (const member of value) {
-                check(record(member) && text(member.name),location + ': invalid member name');
+                check(record(member) && text(member.name), location + ': invalid member name');
                 if (strict) for (const field of Object.keys(member))
-                    check(['name','parameterTypes','allowWrite','allowUnsafeAccess','jniAccessible'].includes(field),
-                        location+': unknown member property '+field);
-                if (key === 'fields') check(!('parameterTypes' in member),location+': field has parameters');
+                    check(['name', 'parameterTypes', 'allowWrite', 'allowUnsafeAccess', 'jniAccessible'].includes(field),
+                        location + ': unknown member property ' + field);
+                if (key === 'fields') check(!('parameterTypes' in member), location + ': field has parameters');
                 else if (strict || 'parameterTypes' in member) {
-                    check(strings(member.parameterTypes),location + ': invalid parameterTypes');
-                    check(!/[.;\[/]/.test(member.name),location+': invalid method name');
+                    check(strings(member.parameterTypes), location + ': invalid parameterTypes');
+                    check(!/[.;\[/]/.test(member.name), location + ': invalid method name');
                     if (strict) check(!('allowWrite' in member || 'allowUnsafeAccess' in member),
-                        location+': field option on method');
+                        location + ': field option on method');
                 }
-                const signature = JSON.stringify([member.name,member.parameterTypes]);
-                check(!signatures.has(signature),location+': duplicate '+key+' member '+signature);
+                const signature = JSON.stringify([member.name, member.parameterTypes]);
+                check(!signatures.has(signature), location + ': duplicate ' + key + ' member ' + signature);
                 signatures.add(signature);
-                for (const flag of ['allowWrite','allowUnsafeAccess','jniAccessible'])
+                for (const flag of ['allowWrite', 'allowUnsafeAccess', 'jniAccessible'])
                     if (flag in member) check(typeof member[flag] === 'boolean', location + ': invalid ' + flag);
             }
         } else if (classFlags.has(key)) {
-            check(typeof value === 'boolean',location + ': invalid flag ' + key);
+            check(typeof value === 'boolean', location + ': invalid flag ' + key);
         } else if (strict && key !== 'reason' && key !== 'type' && key !== 'condition' && !(section !== 'reflection' && key === 'name')) {
             throw Error(location + ': unknown registration property ' + key);
         } else if (/^(all|queryAll|unsafeAllocated|serializable|jniAccessible)/.test(key)) {
@@ -442,38 +445,38 @@ const strings = value => Array.isArray(value) && value.every(text);
  * @param {boolean} [strict=true] Reject unknown keys in Bus-owned resources.
  * @returns {Record<string, object[]>} Registration arrays keyed by section or foreign call direction.
  */
-function validateDocument(doc,file,aggregate,strict = true) {
-    check(record(doc),file + ': expected an object');
+function validateDocument(doc, file, aggregate, strict = true) {
+    check(record(doc), file + ': expected an object');
     const sections = {};
-    for (const [section,rows] of Object.entries(doc)) {
+    for (const [section, rows] of Object.entries(doc)) {
         if (section === 'foreign') {
-            check(record(rows),file+': expected a foreign object');
-            for (const [kind,calls] of Object.entries(rows)) {
-                check(['downcalls','upcalls','directUpcalls'].includes(kind) && Array.isArray(calls),
-                    file+': invalid foreign call list '+kind);
-                const key = section+'.'+kind;
-                calls.forEach((row,index) => validateRow(key,row,file+':'+key+'['+index+']',strict));
+            check(record(rows), file + ': expected a foreign object');
+            for (const [kind, calls] of Object.entries(rows)) {
+                check(['downcalls', 'upcalls', 'directUpcalls'].includes(kind) && Array.isArray(calls),
+                    file + ': invalid foreign call list ' + kind);
+                const key = section + '.' + kind;
+                calls.forEach((row, index) => validateRow(key, row, file + ':' + key + '[' + index + ']', strict));
                 sections[key] = calls;
             }
             continue;
         }
         if (section === 'comment') {
-            check(typeof rows === 'string',file + ': invalid comment');
+            check(typeof rows === 'string', file + ': invalid comment');
             continue;
         }
-        check(['reflection','resources'].includes(section) ||
-            (aggregate && ['jni','serialization'].includes(section)),
+        check(['reflection', 'resources'].includes(section) ||
+            (aggregate && ['jni', 'serialization'].includes(section)),
             file + ': unsupported unified metadata section ' + section);
-        check(Array.isArray(rows),file + ': expected an array for ' + section);
+        check(Array.isArray(rows), file + ': expected an array for ' + section);
         if (aggregate && (section === 'reflection' || section === 'jni')) {
             for (const row of rows) {
                 if (!record(row) || !('jniAccessibleType' in row)) continue;
-                check(!('jniAccessible' in row),file+': ambiguous JNI access flags');
+                check(!('jniAccessible' in row), file + ': ambiguous JNI access flags');
                 row.jniAccessible = row.jniAccessibleType;
                 delete row.jniAccessibleType;
             }
         }
-        rows.forEach((row,index) => validateRow(section,row,file + ':' + section + '[' + index + ']',strict));
+        rows.forEach((row, index) => validateRow(section, row, file + ':' + section + '[' + index + ']', strict));
         sections[section] = rows;
     }
     return sections;
@@ -489,7 +492,7 @@ function validateDocument(doc,file,aggregate,strict = true) {
  * @returns {object|object[]} Decoded metadata document or version index, pending validation.
  * @throws {Error} If JSON is malformed or a key occurs twice in the same object.
  */
-function parseMetadata(bytes,file) {
+function parseMetadata(bytes, file) {
     const text = typeof bytes === 'string' ? bytes : utf8.decode(bytes);
     const value = JSON.parse(text);
     const scopes = [];
@@ -506,11 +509,11 @@ function parseMetadata(bytes,file) {
                 }
             }
             const end = i;
-            while (/\s/.test(text[i+1])) i++;
-            if (text[i+1] !== ':') continue;
-            const key = escaped ? JSON.parse(text.slice(start,end+1)) : text.slice(start+1,end);
+            while (/\s/.test(text[i + 1])) i++;
+            if (text[i + 1] !== ':') continue;
+            const key = escaped ? JSON.parse(text.slice(start, end + 1)) : text.slice(start + 1, end);
             const names = scopes.at(-1);
-            check(!names.has(key),file+': duplicate JSON key '+JSON.stringify(key));
+            check(!names.has(key), file + ': duplicate JSON key ' + JSON.stringify(key));
             names.add(key);
         }
     }
@@ -534,11 +537,11 @@ function baselines(rows, own, file) {
             file + ': invalid index entry or latest flag');
         check(!('override' in entry) || typeof entry.override === 'boolean', file + ': invalid override flag');
         if (own) check(Object.values(entry).every(value => value === null || typeof value !== 'object' ||
-            (Array.isArray(value) && value.every(item => typeof item === 'string'))),
+                (Array.isArray(value) && value.every(item => typeof item === 'string'))),
             file + ': expected scalar or string list in project index');
         if (own) {
-            check(!('allowed-packages' in entry) || strings(entry['allowed-packages']),file+': invalid allowed-packages');
-            check(!('default-for' in entry) || text(entry['default-for']),file+': invalid default-for');
+            check(!('allowed-packages' in entry) || strings(entry['allowed-packages']), file + ': invalid allowed-packages');
+            check(!('default-for' in entry) || text(entry['default-for']), file + ': invalid default-for');
         }
         const base = entry['metadata-version'], tested = entry['tested-versions'];
         check(text(base) && (own ? numericVersion(base) : /^[A-Za-z0-9][A-Za-z0-9_.+-]*$/.test(base)) && !versions.has(base),
@@ -547,17 +550,17 @@ function baselines(rows, own, file) {
         check(strings(tested) && tested.includes(base) && new Set(tested).size === tested.length &&
             (!own || tested.every(numericVersion)), file + ': invalid tested-versions');
         if (own) for (const version of tested) {
-            check(!assigned.has(version),file + ': multiple baselines for ' + version);
+            check(!assigned.has(version), file + ': multiple baselines for ' + version);
             assigned.add(version);
         }
-        check(tested.every((item,i) => !i || compareVersion(tested[i-1], item) <= 0),
+        check(tested.every((item, i) => !i || compareVersion(tested[i - 1], item) <= 0),
             file + ': unsorted tested-versions');
     }
     if (!own) return {versions};
     const latest = rows.length === 1 ? rows : rows.filter(entry => entry.latest);
     check(latest.length === 1 && latest[0]['tested-versions'].includes(metadataVersion),
         file + ': missing current version ' + metadataVersion + ' or ambiguous latest baseline');
-    return {versions,current:latest[0]['metadata-version'],row:latest[0]};
+    return {versions, current: latest[0]['metadata-version'], row: latest[0]};
 }
 
 /**
@@ -569,7 +572,7 @@ function baselines(rows, own, file) {
 function validLayout(parts) {
     const name = parts.at(-1);
     return parts.every(Boolean) && (name === 'index.json' ? parts.length === 3 :
-        parts.length === 4 && ['reachability-metadata.json','native-image.properties'].includes(name));
+        parts.length === 4 && ['reachability-metadata.json', 'native-image.properties'].includes(name));
 }
 
 /**
@@ -582,48 +585,48 @@ function validLayout(parts) {
  * @param {boolean} [aggregate=false] Enforce Groom's single generated baseline on aggregate outputs.
  * @returns {Map<string,Buffer>} Active resources and standalone comparison inputs.
  */
-function activeResources(files,own = true,claims,aggregate = false) {
+function activeResources(files, own = true, claims, aggregate = false) {
     const active = new Map();
     const marker = 'META-INF/native-image/';
-    for (const [file,bytes] of files) {
+    for (const [file, bytes] of files) {
         const start = file.lastIndexOf(marker);
-        if (start === 0 || (start > 0 && file[start-1] === '/')) {
-            const prefix = file.slice(0,start+marker.length);
+        if (start === 0 || (start > 0 && file[start - 1] === '/')) {
+            const prefix = file.slice(0, start + marker.length);
             const parts = file.slice(prefix.length).split('/');
-            check(validLayout(parts) && files.has(prefix+parts[0]+'/'+parts[1]+'/index.json'),
-                file+': missing index or invalid metadata layout');
+            check(validLayout(parts) && files.has(prefix + parts[0] + '/' + parts[1] + '/index.json'),
+                file + ': missing index or invalid metadata layout');
         }
         if (!file.endsWith('/index.json')) continue;
-        const prefix = file.slice(0,-'index.json'.length);
-        const rows = parseMetadata(bytes,file);
-        const {versions,current,row} = baselines(rows,own,file);
+        const prefix = file.slice(0, -'index.json'.length);
+        const rows = parseMetadata(bytes, file);
+        const {versions, current, row} = baselines(rows, own, file);
         if (aggregate) check(rows.length === 1 && row.latest === true && row.override === true,
-            file+': expected one latest aggregate baseline with override enabled');
-        if (row) claims?.set(file,row);
+            file + ': expected one latest aggregate baseline with override enabled');
+        if (row) claims?.set(file, row);
         for (const base of versions) {
             const dir = prefix + base + '/';
-            check(files.has(dir+'reachability-metadata.json') || files.has(dir+'native-image.properties'),
+            check(files.has(dir + 'reachability-metadata.json') || files.has(dir + 'native-image.properties'),
                 file + ': missing native configuration for baseline ' + base);
         }
-        active.set(prefix,{versions,current});
+        active.set(prefix, {versions, current});
     }
     if (!active.size && own) return files;
     const selected = new Map();
-    for (const [file,bytes] of files) {
+    for (const [file, bytes] of files) {
         if (file.endsWith('/index.json')) continue;
         const dir = path.posix.dirname(file);
         const index = active.get(path.posix.dirname(dir) + '/');
-        check(own || index,'Unindexed third-party resource '+file);
+        check(own || index, 'Unindexed third-party resource ' + file);
         if (index) {
             const base = path.posix.basename(dir);
-            check(index.versions.has(base),file + ': unindexed version ' + base);
+            check(index.versions.has(base), file + ': unindexed version ' + base);
             if (base !== index.current) {
-                if (file.endsWith('/reachability-metadata.json')) validateDocument(parseMetadata(bytes,file),file,own,own);
+                if (file.endsWith('/reachability-metadata.json')) validateDocument(parseMetadata(bytes, file), file, own, own);
                 if (file.endsWith('/native-image.properties')) Array.from(options(utf8.decode(bytes)));
                 continue;
             }
         }
-        selected.set(file,bytes);
+        selected.set(file, bytes);
     }
     return selected;
 }
@@ -639,11 +642,11 @@ function activeResources(files,own = true,claims,aggregate = false) {
 function* registrations(files) {
     for (const [file, bytes] of files) {
         if (!file.endsWith('/reachability-metadata.json')) continue;
-        const doc = validateDocument(parseMetadata(bytes,file),file,true);
-        for (const [section,rows] of Object.entries(doc))
+        const doc = validateDocument(parseMetadata(bytes, file), file, true);
+        for (const [section, rows] of Object.entries(doc))
             for (const row of rows) {
-                if (row.condition?.typeReachable) row.condition = {typeReached:row.condition.typeReachable};
-                yield {file,section,row};
+                if (row.condition?.typeReachable) row.condition = {typeReached: row.condition.typeReachable};
+                yield {file, section, row};
             }
     }
 }
@@ -658,9 +661,9 @@ function* registrations(files) {
  * @returns {boolean} Whether the member is covered.
  */
 function covers(row, group, member) {
-    const kind = group==='fields' ? 'Fields' : member.name==='<init>' ? 'Constructors' : 'Methods';
+    const kind = group === 'fields' ? 'Fields' : member.name === '<init>' ? 'Constructors' : 'Methods';
     const flags = Object.keys(member).filter(key => member[key] === true);
-    if (row['allDeclared'+kind] === true && !flags.length) return true;
+    if (row['allDeclared' + kind] === true && !flags.length) return true;
     return (row[group] || []).some(actual =>
         actual.name === member.name && stringify(actual.parameterTypes) === stringify(member.parameterTypes) &&
         flags.every(key => actual[key] === true));
@@ -679,26 +682,26 @@ function covers(row, group, member) {
 function verifyCoverage(required, merged, owner) {
     if (owner) {
         const index = owner + 'index.json';
-        check(merged.has(index),'Missing aggregate metadata index ' + index);
+        check(merged.has(index), 'Missing aggregate metadata index ' + index);
         for (const file of merged.keys()) {
             if (file === index) continue;
             const parts = file.slice(owner.length).split('/');
             check(file.startsWith(owner) && parts.length === 2 && /^\d+\.\d+\.\d+$/.test(parts[0]) &&
-                ['reachability-metadata.json','native-image.properties'].includes(parts[1]),
+                ['reachability-metadata.json', 'native-image.properties'].includes(parts[1]),
                 'Unexpected aggregate metadata path ' + file);
         }
     }
     const inputs = new Map(), outputs = new Map();
-    required = activeResources(required,true,inputs);
-    merged = activeResources(merged,true,outputs,Boolean(owner));
+    required = activeResources(required, true, inputs);
+    merged = activeResources(merged, true, outputs, Boolean(owner));
     const packages = new Set(), selectors = new Set();
     for (const row of inputs.values()) {
         for (const name of row['allowed-packages'] || []) packages.add(name);
         if (row['default-for']) selectors.add(row['default-for']);
     }
     const patterns = [...selectors].sort();
-    const selector = patterns.length > 1 ? patterns.map(value => '(?:'+value+')').join('|') : patterns[0];
-    for (const [index,row] of outputs) {
+    const selector = patterns.length > 1 ? patterns.map(value => '(?:' + value + ')').join('|') : patterns[0];
+    for (const [index, row] of outputs) {
         if (owner && inputs.size) {
             /*
              * Groom retains a common baseline when every contributor selects it.
@@ -707,22 +710,22 @@ function verifyCoverage(required, merged, owner) {
             const claims = [...inputs.values()];
             const base = claims[0]['metadata-version'];
             const expected = claims.every(input => input['metadata-version'] === base) ? base : metadataVersion;
-            check(row['metadata-version'] === expected,index+': unexpected aggregate baseline');
+            check(row['metadata-version'] === expected, index + ': unexpected aggregate baseline');
             for (const version of claims[0]['tested-versions']) {
                 if (claims.every(input => input['tested-versions'].includes(version)))
-                    check(row['tested-versions'].includes(version),index+': lost shared version '+version);
+                    check(row['tested-versions'].includes(version), index + ': lost shared version ' + version);
             }
         }
-        for (const [source,input] of inputs) {
+        for (const [source, input] of inputs) {
             for (const version of row['tested-versions']) check(input['tested-versions'].includes(version),
-                index+': unverified aggregate version '+version+' in '+source);
+                index + ': unverified aggregate version ' + version + ' in ' + source);
         }
         if (inputs.size && (owner || outputs.size === 1)) {
             for (const name of packages) check(row['allowed-packages']?.includes(name),
-                index+': lost allowed package '+name);
+                index + ': lost allowed package ' + name);
             for (const name of row['allowed-packages'] || []) check(packages.has(name),
-                index+': unexpected allowed package '+name);
-            check(row['default-for'] === selector,index+': changed default-for selector');
+                index + ': unexpected allowed package ' + name);
+            check(row['default-for'] === selector, index + ': changed default-for selector');
         }
     }
     const errors = [];
@@ -735,28 +738,28 @@ function verifyCoverage(required, merged, owner) {
      * @param {boolean} aggregate Whether duplicate registrations are forbidden.
      * @returns {{exact: Map<string,object>, types: Map<string,object[]>}} Rows and compatible type declarations.
      */
-    function inventory(files,aggregate) {
+    function inventory(files, aggregate) {
         const exact = new Map(), types = new Map();
-        for (let {file,section,row} of registrations(files)) {
+        for (let {file, section, row} of registrations(files)) {
             if (section === 'jni' || section === 'serialization') {
-                const {name,...attributes} = row;
+                const {name, ...attributes} = row;
                 const flag = section === 'jni' ? 'jniAccessible' : 'serializable';
-                row = {...attributes,type:row.type ?? name,[flag]:true};
+                row = {...attributes, type: row.type ?? name, [flag]: true};
                 section = 'reflection';
             }
-            const key = section+':'+registrationKey(row);
+            const key = section + ':' + registrationKey(row);
             if (exact.has(key)) {
-                if (aggregate) errors.push('duplicate aggregate registration in '+exact.get(key).file+' and '+file+': '+key.slice(0,180));
+                if (aggregate) errors.push('duplicate aggregate registration in ' + exact.get(key).file + ' and ' + file + ': ' + key.slice(0, 180));
                 continue;
             }
-            const target = section === 'reflection' ? stringify([row.type,row.condition]) : undefined;
-            exact.set(key,{file,section,row,target});
+            const target = section === 'reflection' ? stringify([row.type, row.condition]) : undefined;
+            exact.set(key, {file, section, row, target});
             if (target) {
-                if (!types.has(target)) types.set(target,[]);
+                if (!types.has(target)) types.set(target, []);
                 types.get(target).push(row);
             }
         }
-        return {exact,types};
+        return {exact, types};
     }
 
     /**
@@ -768,28 +771,29 @@ function verifyCoverage(required, merged, owner) {
      * @param {string} issue Direction of the difference.
      * @returns {void}
      */
-    function compareEntries(from,to,issue) {
-        for (const [key,{section,row,target}] of from.exact) {
+    function compareEntries(from, to, issue) {
+        for (const [key, {section, row, target}] of from.exact) {
             if (to.exact.has(key)) continue;
             if (!target) {
-                errors.push(issue+' '+(section === 'resources' ? 'resource' : section)+' '+registrationKey(row));
+                errors.push(issue + ' ' + (section === 'resources' ? 'resource' : section) + ' ' + registrationKey(row));
                 continue;
             }
             const candidates = to.types.get(target);
             const name = stringify(row.type);
             if (!candidates) {
-                errors.push(issue+' registration '+name+' under '+stringify(row.condition ?? {}));
+                errors.push(issue + ' registration ' + name + ' under ' + stringify(row.condition ?? {}));
                 continue;
             }
             for (const group of groups) for (const member of row[group] || [])
-                if (!candidates.some(c => covers(c,group,member))) errors.push(issue+' member '+name+'.'+member.name);
-            for (const [flag,value] of Object.entries(row))
-                if (value === true && !candidates.some(c => c[flag] === true)) errors.push(issue+' flag '+name+'.'+flag);
+                if (!candidates.some(c => covers(c, group, member))) errors.push(issue + ' member ' + name + '.' + member.name);
+            for (const [flag, value] of Object.entries(row))
+                if (value === true && !candidates.some(c => c[flag] === true)) errors.push(issue + ' flag ' + name + '.' + flag);
         }
     }
-    const source = inventory(required,false), aggregate = inventory(merged,true);
-    compareEntries(source,aggregate,'lost');
-    compareEntries(aggregate,source,'unexpected');
+
+    const source = inventory(required, false), aggregate = inventory(merged, true);
+    compareEntries(source, aggregate, 'lost');
+    compareEntries(aggregate, source, 'unexpected');
 
     /**
      * Collect distinct Native Image options from all properties files in a resource set.
@@ -802,12 +806,12 @@ function verifyCoverage(required, merged, owner) {
      *     Distinct arguments, scoped hosted options and repeatable arguments per channel.
      */
     function flags(files) {
-        const ordered = [[],[],[]];
+        const ordered = [[], [], []];
         const result = new Set(), scoped = new Set(), standalone = new Set(), seen = new Map();
-        for (const [name,bytes] of files) {
+        for (const [name, bytes] of files) {
             if (!name.endsWith('/native-image.properties')) continue;
             let experimental = false;
-            for (const item of options(utf8.decode(bytes),seen)) {
+            for (const item of options(utf8.decode(bytes), seen)) {
                 result.add(item);
                 const jvm = /^(JavaArgs=|-J)(.+)$/.exec(item);
                 if (jvm && (/^-XX:(?:CompileCommand|StartFlightRecording)=/.test(jvm[2]) ||
@@ -820,24 +824,25 @@ function verifyCoverage(required, merged, owner) {
                 else if (item.startsWith('-H:')) (experimental ? scoped : standalone).add(item);
             }
         }
-        return {result,scoped,standalone,ordered};
+        return {result, scoped, standalone, ordered};
     }
+
     const expected = flags(required), output = flags(merged);
 
-    for (const [i,words] of expected.ordered.entries()) {
+    for (const [i, words] of expected.ordered.entries()) {
         const entries = output.ordered[i];
-        const mismatch = words.findIndex((word,index) => word !== entries[index]);
-        if (mismatch >= 0) errors.push('lost or reordered repeatable native option '+words[mismatch]);
-        else if (entries.length > words.length) errors.push('unexpected repeatable native option '+entries[words.length]);
+        const mismatch = words.findIndex((word, index) => word !== entries[index]);
+        if (mismatch >= 0) errors.push('lost or reordered repeatable native option ' + words[mismatch]);
+        else if (entries.length > words.length) errors.push('unexpected repeatable native option ' + entries[words.length]);
     }
-    for (const [from,to,issue] of [[expected,output,'lost'],[output,expected,'unexpected']]) {
+    for (const [from, to, issue] of [[expected, output, 'lost'], [output, expected, 'unexpected']]) {
         for (const item of from.scoped)
-            if (!to.scoped.has(item)) errors.push(issue+' native option scope '+item);
+            if (!to.scoped.has(item)) errors.push(issue + ' native option scope ' + item);
         for (const item of from.standalone)
-            if (!to.standalone.has(item)) errors.push(issue+' standalone native option '+item);
+            if (!to.standalone.has(item)) errors.push(issue + ' standalone native option ' + item);
         for (const item of from.result)
-            if (!to.result.has(item)) errors.push(issue+' '+(item.startsWith('--features') ? 'native feature' :
-                item.startsWith('--initialize-') ? 'initialization' : 'native option')+' '+item);
+            if (!to.result.has(item)) errors.push(issue + ' ' + (item.startsWith('--features') ? 'native feature' :
+                item.startsWith('--initialize-') ? 'initialization' : 'native option') + ' ' + item);
     }
     return errors;
 }
@@ -862,20 +867,20 @@ function providers(bytes) {
  * @returns {boolean} Whether to read this resource as Native Image metadata.
  * @throws {Error} If the layout or resource format is unsupported.
  */
-function metadataFile(file,root) {
+function metadataFile(file, root) {
     const name = path.basename(file);
-    const marker = path.join('META-INF','native-image')+path.sep;
-    const offset = file.lastIndexOf(path.sep+marker);
-    if (!root && offset >= 0) root = file.slice(0,offset+1+marker.length);
+    const marker = path.join('META-INF', 'native-image') + path.sep;
+    const offset = file.lastIndexOf(path.sep + marker);
+    if (!root && offset >= 0) root = file.slice(0, offset + 1 + marker.length);
     if (name !== 'native-image.properties' && !name.endsWith('.json')) return false;
     if (!root && name !== 'index.json' && name !== 'reachability-metadata.json' &&
         !name.endsWith('-config.json')) return false;
-    check(['index.json','reachability-metadata.json','native-image.properties'].includes(name),
-        file+': unexpected legacy metadata file');
+    check(['index.json', 'reachability-metadata.json', 'native-image.properties'].includes(name),
+        file + ': unexpected legacy metadata file');
     if (root) {
-        const parts = path.relative(root,file).split(path.sep);
-        check(validLayout(parts) && exists(path.join(root,parts[0],parts[1],'index.json')),
-            file+': missing index or invalid metadata layout');
+        const parts = path.relative(root, file).split(path.sep);
+        check(validLayout(parts) && exists(path.join(root, parts[0], parts[1], 'index.json')),
+            file + ': missing index or invalid metadata layout');
     }
     return true;
 }
@@ -891,18 +896,18 @@ function metadataFile(file,root) {
  * @throws {Error} If the directory or a selected resource cannot be read.
  */
 function collect(dir, groups, files = new Map(), opaque = false) {
-    check(!fs.lstatSync(dir).isSymbolicLink(),dir+': symbolic link in native metadata');
+    check(!fs.lstatSync(dir).isSymbolicLink(), dir + ': symbolic link in native metadata');
     const owner = /\/META-INF\/native-image\/([^/]+)\/[^/]+$/.exec(path.resolve(dir).split(path.sep).join('/'));
-    if (owner && !exists(path.join(dir,'index.json'))) {
-        check(!groups.has(owner[1]),dir+': missing index for native metadata');
+    if (owner && !exists(path.join(dir, 'index.json'))) {
+        check(!groups.has(owner[1]), dir + ': missing index for native metadata');
         opaque = true;
     }
-    for (const e of fs.readdirSync(dir,{withFileTypes:true})) {
-        const f = path.resolve(dir,e.name);
-        check(!e.isSymbolicLink(),f + ': symbolic link in native metadata');
-        if (e.isDirectory()) collect(f,groups,files,opaque);
+    for (const e of fs.readdirSync(dir, {withFileTypes: true})) {
+        const f = path.resolve(dir, e.name);
+        check(!e.isSymbolicLink(), f + ': symbolic link in native metadata');
+        if (e.isDirectory()) collect(f, groups, files, opaque);
         else if (e.isFile() && (opaque || metadataFile(f)))
-            files.set(f,fs.readFileSync(f));
+            files.set(f, fs.readFileSync(f));
     }
     return files;
 }
@@ -915,22 +920,22 @@ function collect(dir, groups, files = new Map(), opaque = false) {
  * @param {Set<string>} groups Project group IDs discovered from Maven.
  * @returns {Map<string,Buffer>} Third-party resources keyed by their archive paths.
  */
-function copiedResources(files,groups) {
+function copiedResources(files, groups) {
     const copied = new Map();
-    for (const [file,bytes] of files) {
+    for (const [file, bytes] of files) {
         const match = /\/META-INF\/native-image\/([^/]+)\/([^/]+)\/(.+)$/.exec(file);
         if (!match || groups.has(match[1])) continue;
         const name = match[0].slice(1);
-        check(!copied.has(name),'Duplicate third-party resource '+name);
-        copied.set(name,bytes);
+        check(!copied.has(name), 'Duplicate third-party resource ' + name);
+        copied.set(name, bytes);
         files.delete(file);
     }
     const indexed = new Map();
-    for (const [name,bytes] of copied) {
-        const owner = name.split('/').slice(0,4).join('/');
-        if (copied.has(owner+'/index.json')) indexed.set(name,bytes);
+    for (const [name, bytes] of copied) {
+        const owner = name.split('/').slice(0, 4).join('/');
+        if (copied.has(owner + '/index.json')) indexed.set(name, bytes);
     }
-    activeResources(indexed,false);
+    activeResources(indexed, false);
     return copied;
 }
 
@@ -970,15 +975,15 @@ function audit(args = []) {
         if (jdk) return jdk;
         const launcher = executable('java');
         let javaHome = launcher && path.dirname(path.dirname(launcher));
-        if (!javaHome || !fs.existsSync(path.join(javaHome,'lib/modules')) ||
-            !fs.existsSync(path.join(javaHome,'bin/jimage'))) {
-            const java = cp.spawnSync('java',['-XshowSettings:properties','-version'],{encoding:'utf8'});
+        if (!javaHome || !fs.existsSync(path.join(javaHome, 'lib/modules')) ||
+            !fs.existsSync(path.join(javaHome, 'bin/jimage'))) {
+            const java = cp.spawnSync('java', ['-XshowSettings:properties', '-version'], {encoding: 'utf8'});
             javaHome = /java.home\s*=\s*(.+)/.exec(java.stderr)?.[1].trim();
         }
         if (!javaHome)
             throw new Error('A JDK with jimage is required to distinguish platform types from third-party classes.');
         jdk = new Set(cp.execFileSync(path.join(javaHome, 'bin/jimage'), [
-            '-J-XX:TieredStopAtLevel=1','list',
+            '-J-XX:TieredStopAtLevel=1', 'list',
             path.join(javaHome, 'lib/modules')
         ], {
             encoding: 'utf8',
@@ -1007,7 +1012,7 @@ function audit(args = []) {
      * @param {function(string): boolean} owns Source ownership lookup for the declaring module.
      * @returns {boolean} Whether the type belongs to the platform.
      */
-    const platform = (t,owns) => {
+    const platform = (t, owns) => {
         const base = t.replace(/\[\]/g, '');
         return primitives.has(base) || /^(java\.|sun\.|jdk\.)/.test(base) || (!owns(base) && platformClasses().has(base));
     };
@@ -1035,8 +1040,8 @@ function audit(args = []) {
         const seen = new Set();
         let current;
         const entries = fs.readdirSync(dir, {withFileTypes: true});
-        if (path.relative(nativeRoot,dir).split(path.sep).length === 2 && !exists(path.join(dir,'index.json')))
-            errors.push(path.relative(root,dir) + ': missing metadata index');
+        if (path.relative(nativeRoot, dir).split(path.sep).length === 2 && !exists(path.join(dir, 'index.json')))
+            errors.push(path.relative(root, dir) + ': missing metadata index');
         for (const e of entries) {
             const file = path.join(dir, e.name), relative = path.relative(root, file);
             if (e.isSymbolicLink()) {
@@ -1045,7 +1050,7 @@ function audit(args = []) {
             }
             if (!e.isFile()) continue;
             try {
-                if (!metadataFile(file,nativeRoot)) continue;
+                if (!metadataFile(file, nativeRoot)) continue;
             } catch (error) {
                 errors.push(error.message);
                 continue;
@@ -1058,7 +1063,7 @@ function audit(args = []) {
             if (e.name === 'native-image.properties') {
                 count.initialization++;
                 try {
-                    Array.from(options(utf8.decode(fs.readFileSync(file)),active ? project.options : undefined));
+                    Array.from(options(utf8.decode(fs.readFileSync(file)), active ? project.options : undefined));
                 } catch (error) {
                     errors.push(relative + ': ' + error.message);
                 }
@@ -1067,7 +1072,7 @@ function audit(args = []) {
 
             let doc;
             try {
-                doc = parseMetadata(fs.readFileSync(file),relative);
+                doc = parseMetadata(fs.readFileSync(file), relative);
             } catch (err) {
                 errors.push(`${relative}: invalid native metadata: ${err.message}`);
                 continue;
@@ -1075,13 +1080,13 @@ function audit(args = []) {
             if (e.name === 'index.json') {
                 indexes++;
                 try {
-                    const index = baselines(doc,own,relative);
+                    const index = baselines(doc, own, relative);
                     const {versions} = index;
                     current = index.current;
                     for (const base of versions) {
-                        const folder = path.join(dir,base);
-                        check(fs.statSync(folder,{throwIfNoEntry:false})?.isDirectory() &&
-                            ['reachability-metadata.json','native-image.properties'].some(name => exists(path.join(folder,name))),
+                        const folder = path.join(dir, base);
+                        check(fs.statSync(folder, {throwIfNoEntry: false})?.isDirectory() &&
+                            ['reachability-metadata.json', 'native-image.properties'].some(name => exists(path.join(folder, name))),
                             relative + ': missing native configuration for baseline ' + base);
                     }
                     for (const entry of entries)
@@ -1093,7 +1098,7 @@ function audit(args = []) {
                 continue;
             }
             try {
-                doc = validateDocument(doc,relative,false,own);
+                doc = validateDocument(doc, relative, false, own);
             } catch (error) {
                 errors.push(error.message);
                 continue;
@@ -1108,9 +1113,9 @@ function audit(args = []) {
                         reflection.set(row.type, entries);
                     }
                     if (active && section === 'resources' && typeof row.glob === 'string')
-                        globs.push({pattern:patterns.get(row),condition:row.condition});
+                        globs.push({pattern: patterns.get(row), condition: row.condition});
                     const key = `${section}:${registrationKey(row)}`;
-                    if (seen.has(key)) errors.push('Duplicate ' + key.slice(0,180) + ' in ' + relative);
+                    if (seen.has(key)) errors.push('Duplicate ' + key.slice(0, 180) + ' in ' + relative);
                     seen.add(key);
                     if (section === 'reflection') {
                         const types = declarations(row);
@@ -1121,7 +1126,7 @@ function audit(args = []) {
             }
         }
         for (const entry of entries)
-            if (entry.isDirectory()) walk(project,path.join(dir,entry.name),entry.name === current);
+            if (entry.isDirectory()) walk(project, path.join(dir, entry.name), entry.name === current);
     }
 
     let spiDescriptors = 0, spiProviders = 0;
@@ -1139,22 +1144,22 @@ function audit(args = []) {
          */
         const owns = type => fs.existsSync(path.join(javaRoot, type.split('$')[0].replaceAll('.', '/') + '.java'));
         const nativeRoot = path.join(root, module, 'src/main/resources/META-INF/native-image');
-        if (fs.lstatSync(nativeRoot,{throwIfNoEntry:false})?.isSymbolicLink()) {
+        if (fs.lstatSync(nativeRoot, {throwIfNoEntry: false})?.isSymbolicLink()) {
             errors.push(module + ': symbolic link at native metadata root');
             continue;
         }
-        walk({...project, nativeRoot, reflection, globs, owns, options:new Map()}, nativeRoot);
+        walk({...project, nativeRoot, reflection, globs, owns, options: new Map()}, nativeRoot);
         const dir = path.join(root, module, 'src/main/resources/META-INF/services');
         if (!fs.existsSync(dir))
             continue;
-        for (const service of fs.readdirSync(dir).filter(name => !name.startsWith('.') && !platform(name,owns))) {
+        for (const service of fs.readdirSync(dir).filter(name => !name.startsWith('.') && !platform(name, owns))) {
             spiDescriptors++;
             const resource = `META-INF/services/${service}`;
             const matches = globs.filter(glob => glob.pattern.test(resource));
             if (!matches.length)
                 errors.push(`${module}: missing SPI resource ${resource}`);
             const conditions = matches.some(row => !row.condition) ? [] : matches.map(row => stringify(row.condition));
-            for (const provider of providers(fs.readFileSync(path.join(dir,service)))) {
+            for (const provider of providers(fs.readFileSync(path.join(dir, service)))) {
                 spiProviders++;
                 const entries = reflection.get(provider) || [];
                 const constructors = entries.filter(row => row.allDeclaredConstructors || row.allPublicConstructors ||
@@ -1189,41 +1194,41 @@ if (require.main === module) {
             if (args.length !== 3) throw Error('Expected two metadata directories');
             const projects = info();
             const groups = new Set(projects.map(project => project.group));
-            const required = collect(args[1],groups), merged = collect(args[2],groups);
+            const required = collect(args[1], groups), merged = collect(args[2], groups);
             if (!required.size) throw Error('No source metadata found');
-            if ([...required.keys(),...merged.keys()].some(file => file.includes('/META-INF/native-image/'))) {
-                const expected = copiedResources(required,groups);
-                const actual = copiedResources(merged,groups);
-                for (const [name,bytes] of expected)
-                    check(actual.get(name)?.equals(bytes),'Missing or changed third-party resource '+name);
-                check(actual.size === expected.size,'Unexpected third-party metadata');
+            if ([...required.keys(), ...merged.keys()].some(file => file.includes('/META-INF/native-image/'))) {
+                const expected = copiedResources(required, groups);
+                const actual = copiedResources(merged, groups);
+                for (const [name, bytes] of expected)
+                    check(actual.get(name)?.equals(bytes), 'Missing or changed third-party resource ' + name);
+                check(actual.size === expected.size, 'Unexpected third-party metadata');
             }
             /*
              * Use the same output contract as the JAR verifier for known aggregate modules.
              * Preserve the standalone comparator for unindexed resource directories.
              */
             const owners = projects.filter(project => project.kind === 'aggregate')
-                .map(project => '/META-INF/native-image/'+project.group+'/'+project.artifact+'/');
+                .map(project => '/META-INF/native-image/' + project.group + '/' + project.artifact + '/');
             let owner;
             for (const file of merged.keys()) {
                 const prefix = owners.find(value => file.includes(value));
                 if (prefix) {
-                    owner = file.slice(0,file.indexOf(prefix)+prefix.length);
+                    owner = file.slice(0, file.indexOf(prefix) + prefix.length);
                     break;
                 }
             }
-            const errors = verifyCoverage(required,merged,owner);
+            const errors = verifyCoverage(required, merged, owner);
             if (errors.length) {
                 console.log(errors.join('\n'));
                 process.exitCode = 1;
             }
         } else {
             const report = audit(args);
-            console.log(JSON.stringify(report,null,2));
+            console.log(JSON.stringify(report, null, 2));
             if (report.errors.length) process.exitCode = 1;
         }
     } catch (e) {
-        console.log(JSON.stringify({status:'FAIL',errors:[e.message]}));
+        console.log(JSON.stringify({status: 'FAIL', errors: [e.message]}));
         process.exitCode = 1;
     }
 }

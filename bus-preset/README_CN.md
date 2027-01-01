@@ -19,6 +19,7 @@ Bus 版本。
 <dependency>
     <groupId>org.miaixz</groupId>
     <artifactId>bus-preset</artifactId>
+    <version>8.x.x</version>
 </dependency>
 ```
 

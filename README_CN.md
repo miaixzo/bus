@@ -132,7 +132,7 @@ implementation 'org.miaixz:bus-all:x.x.x'
 - [Maven中央库](https://central.sonatype.com/search?q=org.miaixz)
 
 > 注意
-> Bus项目支持Java 17+，对Android平台部分模块没有测试，不能保证所有工具类或工具方法可用。
+> Bus项目支持Java 21+，对Android平台部分模块没有测试，不能保证所有工具类或工具方法可用。
 
 ### ✨ 意见建议
 

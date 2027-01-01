@@ -18,8 +18,8 @@
 
 # Build selected Maven modules and verify their installed artifacts for CI or release.
 #
-# The caller checks out the repository and configures Java. This action pins Maven. Leave modules empty
-# to build every module. For a partial build, the plan adds local prerequisites in dependency
+# The caller checks out the repository and configures Java. Use Maven from the runner's PATH.
+# Leave modules empty to build all modules. A partial build adds local prerequisites in dependency
 # order. Those prerequisites are installed locally and excluded from the selected module output.
 #
 # All builds use the checked-out commit time for reproducible archive entries unless
@@ -100,24 +100,9 @@ runs:
       with:
         node-version: '22'
 
-    # Verify the pinned distribution before adding it to the runner path.
-    # Every build must use the same Maven version across runner image updates.
-    - name: Set Up Maven
+    - name: Check Maven
       shell: bash
-      env:
-        MAVEN_VERSION: '3.9.16'
-        MAVEN_SHA512: '831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6'
-      run: |
-        set -euo pipefail
-
-        MAVEN_ARCHIVE="$RUNNER_TEMP/apache-maven-$MAVEN_VERSION-bin.tar.gz"
-        MAVEN_URL="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/apache-maven-$MAVEN_VERSION-bin.tar.gz"
-
-        curl --fail --silent --show-error --location --retry 3 --connect-timeout 15 --max-time 180 "$MAVEN_URL" --output "$MAVEN_ARCHIVE"
-        echo "$MAVEN_SHA512  $MAVEN_ARCHIVE" | sha512sum --check --strict
-        tar --extract --gzip --file "$MAVEN_ARCHIVE" --directory "$RUNNER_TEMP"
-        echo "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin" >> "$GITHUB_PATH"
-        "$RUNNER_TEMP/apache-maven-$MAVEN_VERSION/bin/mvn" --version
+      run: mvn --version
 
     - name: Validate Modules and Versions
       id: metadata

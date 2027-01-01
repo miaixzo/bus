@@ -22,7 +22,7 @@
 # restrict the build to module directories and supply an expected version to check against
 # VERSION. The build action resolves and installs any required local prerequisites.
 #
-# Each JDK job uses the same Maven version and compiler target from the build action.
+# Each JDK job uses the runner's Maven installation and the build action's compiler target.
 # Each job audits Native Image resources and checks installed artifacts. A failed matrix entry leaves the other JDK checks running.
 # This workflow ends after verification and does not sign or publish a release.
 

@@ -20,8 +20,8 @@
 #
 # The caller supplies the selected modules, version, unsigned ZIP and SHA-256 digest from
 # the same build. The calling workflow prepares and checks the publishing tools.
-# Import the signing key first and provide its passphrase and Maven Central
-# credentials through the environment. No Maven compilation runs in this action.
+# Import the signing key only for a new upload. The caller supplies the passphrase
+# and Maven Central credentials through the environment. No Maven compilation runs here.
 #
 # Before uploading, verify the archive digest, final POMs and required external dependencies.
 # Sign each release file and validate the signatures, checksums and combined ZIP.
@@ -48,6 +48,12 @@ name: Maven Central
 description: 'Packages selected modules and publishes one deployment to Maven Central'
 
 inputs:
+  java-version:
+    description: 'Java version for the signing step.'
+    required: true
+  gpg-private-key:
+    description: 'Release signing key used only when a new upload is required.'
+    required: true
   recovery:
     description: 'Original RUN_ID:DEPLOYMENT_ID for a published or verifiably rejected batch with a missing receipt.'
     required: false
@@ -67,8 +73,8 @@ inputs:
 
 outputs:
   deployment-id:
-    description: 'Central deployment ID recorded immediately after a successful submission.'
-    value: ${{ steps.submit.outputs.deployment-id }}
+    description: 'Central deployment ID from a verified receipt, a published tag or a new submission.'
+    value: ${{ steps.bind.outputs.deployment-id || steps.submit.outputs.deployment-id }}
   published:
     description: 'Central reported PUBLISHED for this deployment ID.'
     value: ${{ steps.publish.outputs.published }}
@@ -96,6 +102,15 @@ runs:
         set -euo pipefail
         unset MAVEN_GPG_PASSPHRASE
         node .github/scripts/bundle.cjs bind "$ARCHIVE" "$SHA256" "$MODULES"
+
+    - name: Import Release Signing Key
+      if: steps.bind.outputs.resume == 'false'
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java-version }}
+        gpg-private-key: ${{ inputs.gpg-private-key }}
+        gpg-passphrase: MAVEN_GPG_PASSPHRASE
 
     - name: Sign and Verify Central Bundle
       if: steps.bind.outputs.resume == 'false'
@@ -140,7 +155,8 @@ runs:
         if-no-files-found: error
         retention-days: 0
 
-    - name: Submit Once or Resume Existing Deployment
+    - name: Submit New Central Deployment
+      if: steps.bind.outputs.resume == 'false'
       id: submit
       shell: bash
       env:
@@ -157,14 +173,10 @@ runs:
 
         unset MAVEN_GPG_PASSPHRASE
         receipt="$RUNNER_TEMP/central-records/receipt"
-        if [[ "$RESUME" == true ]]; then
-          deployment_id="$(cat "$receipt")"
-        else
-          if ! deployment_id="$(node .github/scripts/bundle.cjs submit "$BUNDLE_PATH")"; then
-            unset MAVEN_CENTRAL_TOKEN_USERNAME MAVEN_CENTRAL_TOKEN_PASSWORD
-            [[ ! -e "$receipt" && -s "$RUNNER_TEMP/central-records/reservation" ]] || exit 1
-            deployment_id="$(node .github/scripts/bundle.cjs recover "$deployment_id")"
-          fi
+        if ! deployment_id="$(node .github/scripts/bundle.cjs submit "$BUNDLE_PATH")"; then
+          unset MAVEN_CENTRAL_TOKEN_USERNAME MAVEN_CENTRAL_TOKEN_PASSWORD
+          [[ ! -e "$receipt" && -s "$RUNNER_TEMP/central-records/reservation" ]] || exit 1
+          deployment_id="$(node .github/scripts/bundle.cjs recover "$deployment_id")"
         fi
         echo "deployment-id=$deployment_id" >> "$GITHUB_OUTPUT"
         echo "Maven Central deployment $deployment_id" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -183,7 +195,8 @@ runs:
       shell: bash
       env:
         MODULES: ${{ steps.bind.outputs.modules }}
-        deployment_id: ${{ steps.submit.outputs.deployment-id }}
+        RESUME: ${{ steps.bind.outputs.resume }}
+        deployment_id: ${{ steps.bind.outputs.deployment-id || steps.submit.outputs.deployment-id }}
         CENTRAL_PRIOR_MODULES: ${{ steps.bind.outputs.covered }}
         CENTRAL_CATALOG: ${{ steps.bind.outputs.catalog }}
         INTENT_SHA256: ${{ steps.bundle.outputs.intent }}
@@ -191,7 +204,13 @@ runs:
       run: |
         set -euo pipefail
         unset MAVEN_GPG_PASSPHRASE
-        result="$(node .github/scripts/bundle.cjs poll "$deployment_id" "$MODULES")"
+        if [[ "$RESUME" == true ]]; then
+          echo "Reusing Central deployment $deployment_id. Skipped signing and upload." | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
+        if ! result="$(node .github/scripts/bundle.cjs poll "$deployment_id" "$MODULES")"; then
+          echo "$result" >&2
+          exit 1
+        fi
         echo "$result" >> "$GITHUB_OUTPUT"
         echo "Maven Central deployment $deployment_id verified"
         if [[ "$result" == *complete=false && "$GITHUB_REF_TYPE" == tag ]]; then

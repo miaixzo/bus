@@ -140,7 +140,7 @@ Click any of the following links to download `bus-*-x.x.x.jar`:
 - [Maven Central Repository](https://central.sonatype.com/search?q=org.miaixz)
 
 > Note
-> The Bus project supports Java 17+. Some modules have not been tested on the Android platform, and we cannot guarantee
+> The Bus project supports Java 21+. Some modules have not been tested on the Android platform, and we cannot guarantee
 > that all utility classes or methods will work.
 
 ### ✨ Feedback & Suggestions

@@ -21,6 +21,7 @@ its version to the Bus version used by your application.
 <dependency>
     <groupId>org.miaixz</groupId>
     <artifactId>bus-preset</artifactId>
+    <version>8.x.x</version>
 </dependency>
 ```
 
