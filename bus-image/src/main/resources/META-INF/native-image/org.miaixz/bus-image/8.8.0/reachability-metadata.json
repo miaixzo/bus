@@ -1581,6 +1581,12 @@
           ]
         },
         {
+          "name": "resolveRegion",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Code"
+          ]
+        },
+        {
           "name": "unregisterCategory",
           "parameterTypes": [
             "org.miaixz.bus.image.builtin.AnatomicRegion$CategoryBuilder"
@@ -1610,7 +1616,11 @@
           ]
         }
       ],
-      "fields": []
+      "fields": [
+        {
+          "name": "RETIRED_REGIONS"
+        }
+      ]
     },
     {
       "type": "org.miaixz.bus.image.builtin.AnatomicRegion$Category",
@@ -34673,6 +34683,9 @@
           "name": "DEFLATED"
         },
         {
+          "name": "ENCAPSULATED_NATIVE"
+        },
+        {
           "name": "JPEG_2000"
         },
         {
@@ -36738,6 +36751,13 @@
           ]
         },
         {
+          "name": "isUnsignedInt",
+          "parameterTypes": [
+            "org.miaixz.bus.image.nimble.opencv.PlanarImage",
+            "org.miaixz.bus.image.nimble.stream.ImageDescriptor"
+          ]
+        },
+        {
           "name": "sanitizeCompressionMethods",
           "parameterTypes": [
             "java.lang.String[]"
@@ -36766,6 +36786,14 @@
           ]
         },
         {
+          "name": "updatePhotometric",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Attributes",
+            "org.miaixz.bus.image.nimble.opencv.PlanarImage",
+            "org.miaixz.bus.image.nimble.stream.ImageDescriptor"
+          ]
+        },
+        {
           "name": "writeCompressedImageData",
           "parameterTypes": [
             "org.miaixz.bus.image.galaxy.io.ImageOutputStream",
@@ -36775,6 +36803,21 @@
         },
         {
           "name": "writRawImageData",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.io.ImageOutputStream",
+            "org.miaixz.bus.image.galaxy.data.Attributes"
+          ]
+        },
+        {
+          "name": "writeImageData",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.io.ImageOutputStream",
+            "org.miaixz.bus.image.galaxy.data.Attributes",
+            "org.miaixz.bus.image.nimble.JpegWriteParam"
+          ]
+        },
+        {
+          "name": "writeNativeFrames",
           "parameterTypes": [
             "org.miaixz.bus.image.galaxy.io.ImageOutputStream",
             "org.miaixz.bus.image.galaxy.data.Attributes"
@@ -36802,6 +36845,9 @@
         },
         {
           "name": "fragmentsPositions"
+        },
+        {
+          "name": "nativePixelData"
         },
         {
           "name": "series2FloatImages"
@@ -36862,6 +36908,35 @@
           ]
         },
         {
+          "name": "decodeBytes",
+          "parameterTypes": [
+            "java.nio.ByteBuffer",
+            "org.miaixz.bus.image.nimble.stream.ImageDescriptor",
+            "int",
+            "boolean",
+            "int",
+            "org.miaixz.bus.image.nimble.ImageReadParam"
+          ]
+        },
+        {
+          "name": "decodeNativeFrame",
+          "parameterTypes": [
+            "java.nio.ByteBuffer",
+            "java.lang.String",
+            "org.miaixz.bus.image.nimble.stream.ImageDescriptor",
+            "org.miaixz.bus.image.nimble.ImageReadParam"
+          ]
+        },
+        {
+          "name": "decodedImage",
+          "parameterTypes": [
+            "org.miaixz.bus.opencv.core.Mat",
+            "org.miaixz.bus.image.nimble.stream.ImageDescriptor",
+            "boolean",
+            "org.miaixz.bus.image.nimble.ImageReadParam"
+          ]
+        },
+        {
           "name": "dispose",
           "parameterTypes": []
         },
@@ -36871,8 +36946,14 @@
             "org.miaixz.bus.image.nimble.Photometric",
             "java.lang.String",
             "org.miaixz.bus.image.nimble.stream.ExtendSegmentedInputImageStream",
-            "int",
             "org.miaixz.bus.image.nimble.ImageReadParam"
+          ]
+        },
+        {
+          "name": "frameStarts",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Fragments",
+            "int"
           ]
         },
         {
@@ -36987,6 +37068,18 @@
           ]
         },
         {
+          "name": "headerPrefix",
+          "parameterTypes": [
+            "java.nio.ByteBuffer"
+          ]
+        },
+        {
+          "name": "isEncapsulatedNative",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
           "name": "isReleaseImageAfterProcessing",
           "parameterTypes": [
             "org.miaixz.bus.image.nimble.ImageReadParam"
@@ -37023,6 +37116,15 @@
           ]
         },
         {
+          "name": "rawParameters",
+          "parameterTypes": [
+            "org.miaixz.bus.image.nimble.stream.ImageDescriptor",
+            "int",
+            "int",
+            "boolean"
+          ]
+        },
+        {
           "name": "read",
           "parameterTypes": [
             "int",
@@ -37034,6 +37136,13 @@
           "parameterTypes": [
             "int",
             "javax.imageio.ImageReadParam"
+          ]
+        },
+        {
+          "name": "readSegments",
+          "parameterTypes": [
+            "org.miaixz.bus.image.nimble.stream.ExtendSegmentedInputImageStream",
+            "int"
           ]
         },
         {
@@ -40138,6 +40247,12 @@
           ]
         },
         {
+          "name": "toNativePath",
+          "parameterTypes": [
+            "java.nio.file.Path"
+          ]
+        },
+        {
           "name": "validateReadablePath",
           "parameterTypes": [
             "java.nio.file.Path"
@@ -40154,6 +40269,12 @@
           "parameterTypes": [
             "org.miaixz.bus.opencv.core.Mat",
             "java.nio.file.Path"
+          ]
+        },
+        {
+          "name": "windowsPath",
+          "parameterTypes": [
+            "java.lang.String"
           ]
         },
         {
@@ -50249,8 +50370,33 @@
           ]
         },
         {
+          "name": "needsUnsignedDecoding",
+          "parameterTypes": [
+            "org.miaixz.bus.image.nimble.stream.ImageDescriptor"
+          ]
+        },
+        {
+          "name": "normalize",
+          "parameterTypes": [
+            "org.miaixz.bus.image.nimble.opencv.ImageCV",
+            "org.miaixz.bus.image.nimble.stream.ImageDescriptor",
+            "boolean"
+          ]
+        },
+        {
           "name": "ramp",
           "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "unpack",
+          "parameterTypes": [
+            "org.miaixz.bus.image.nimble.opencv.ImageCV",
+            "org.miaixz.bus.image.nimble.opencv.ImageCV",
+            "int",
+            "int",
+            "boolean",
             "int"
           ]
         },
@@ -50501,7 +50647,7 @@
           ]
         },
         {
-          "name": "geDicomOutputData",
+          "name": "getDicomOutputData",
           "parameterTypes": [
             "org.miaixz.bus.image.nimble.ImageReader",
             "java.lang.String",
@@ -50525,6 +50671,13 @@
           ]
         },
         {
+          "name": "passThroughSyntax",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Attributes",
+            "org.miaixz.bus.image.nimble.stream.ImageAdapter$AdaptTransferSyntax"
+          ]
+        },
+        {
           "name": "writeDicomFile",
           "parameterTypes": [
             "org.miaixz.bus.image.galaxy.data.Attributes",
@@ -50538,12 +50691,69 @@
           "name": "writeImage",
           "parameterTypes": [
             "org.miaixz.bus.image.nimble.stream.ImageAdapter$AdaptTransferSyntax",
-            "org.miaixz.bus.image.nimble.stream.BytesWithImageDescriptor",
             "org.miaixz.bus.image.nimble.ImageOutputData",
             "org.miaixz.bus.image.galaxy.data.Attributes",
-            "java.lang.String",
             "org.miaixz.bus.image.galaxy.io.ImageOutputStream"
           ]
+        }
+      ],
+      "fields": [
+        {
+          "name": "EMPTY_BYTES"
+        },
+        {
+          "name": "IMAGE_READ_PARAM"
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.nimble.stream.ImageAdapter$1",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.image.galaxy.data.Attributes",
+            "java.lang.Object",
+            "org.miaixz.bus.image.galaxy.data.VR$Holder",
+            "org.miaixz.bus.image.nimble.stream.ImageAdapter$AdaptTransferSyntax"
+          ]
+        },
+        {
+          "name": "getBytes",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "getImageDescriptor",
+          "parameterTypes": []
+        },
+        {
+          "name": "getPaletteColorLookupTable",
+          "parameterTypes": []
+        },
+        {
+          "name": "getPixelDataVR",
+          "parameterTypes": []
+        },
+        {
+          "name": "getTransferSyntax",
+          "parameterTypes": []
+        },
+        {
+          "name": "isBigEndian",
+          "parameterTypes": []
+        }
+      ],
+      "fields": [
+        {
+          "name": "fragmentsPositions"
+        },
+        {
+          "name": "imdDesc"
+        },
+        {
+          "name": "nativePixels"
         }
       ]
     },
@@ -50631,6 +50841,14 @@
           ]
         },
         {
+          "name": "getFrameLength",
+          "parameterTypes": []
+        },
+        {
+          "name": "getLength",
+          "parameterTypes": []
+        },
+        {
           "name": "getMinMaxPixelValue",
           "parameterTypes": [
             "int"
@@ -50663,6 +50881,13 @@
         {
           "name": "hasSupplementalPaletteColorLookupTable",
           "parameterTypes": []
+        },
+        {
+          "name": "nativeFrame",
+          "parameterTypes": [
+            "byte[]",
+            "int"
+          ]
         },
         {
           "name": "readSeriesPixelRange",
@@ -50745,6 +50970,12 @@
         {
           "name": "getPath",
           "parameterTypes": []
+        },
+        {
+          "name": "toBulkDataUri",
+          "parameterTypes": [
+            "java.nio.file.Path"
+          ]
         }
       ]
     },
@@ -51246,6 +51477,22 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "dcm2dcm",
+          "parameterTypes": [
+            "java.nio.file.Path",
+            "java.io.OutputStream",
+            "org.miaixz.bus.image.nimble.TranscodeParam"
+          ]
+        },
+        {
+          "name": "dcm2dcm",
+          "parameterTypes": [
+            "java.nio.file.Path",
+            "java.nio.file.Path",
+            "org.miaixz.bus.image.nimble.TranscodeParam"
+          ]
         }
       ]
     },
@@ -52569,24 +52816,35 @@
           "parameterTypes": []
         },
         {
-          "name": "configureRelatedSOPClass",
+          "name": "allocateContexts",
           "parameterTypes": [
-            "org.miaixz.bus.image.plugin.GetSCU",
-            "java.net.URL"
-          ]
-        },
-        {
-          "name": "configureStorageSOPClass",
-          "parameterTypes": [
-            "org.miaixz.bus.image.plugin.GetSCU",
-            "java.lang.String",
-            "java.lang.String"
+            "java.util.Map",
+            "java.util.List"
           ]
         },
         {
           "name": "getInformationModel",
           "parameterTypes": [
             "org.miaixz.bus.image.Args"
+          ]
+        },
+        {
+          "name": "preferredSyntaxes",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "process",
+          "parameterTypes": [
+            "org.miaixz.bus.image.Args",
+            "org.miaixz.bus.image.Node",
+            "org.miaixz.bus.image.Node",
+            "org.miaixz.bus.image.galaxy.ImageProgress",
+            "java.io.File",
+            "java.net.URL",
+            "java.util.Collection",
+            "org.miaixz.bus.image.galaxy.ImageParam[]"
           ]
         },
         {
@@ -52620,6 +52878,51 @@
             "org.miaixz.bus.image.galaxy.ImageProgress",
             "java.io.File",
             "org.miaixz.bus.image.galaxy.ImageParam[]"
+          ]
+        },
+        {
+          "name": "storageContexts",
+          "parameterTypes": [
+            "java.net.URL",
+            "java.util.Collection"
+          ]
+        }
+      ],
+      "fields": [
+        {
+          "name": "IMAGE_SYNTAXES"
+        },
+        {
+          "name": "MAX_PRESENTATION_CONTEXTS"
+        },
+        {
+          "name": "MAX_STORAGE_CONTEXTS"
+        },
+        {
+          "name": "VIDEO_SYNTAXES"
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.image.plugin.CGet$1",
+      "fields": [
+        {
+          "name": "serialVersionUID"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map",
+            "java.util.Map"
+          ]
+        },
+        {
+          "name": "put",
+          "parameterTypes": [
+            "java.lang.Object",
+            "java.lang.Object"
           ]
         }
       ]
@@ -52679,21 +52982,6 @@
         {
           "name": "close",
           "parameterTypes": []
-        },
-        {
-          "name": "configureRelatedSOPClass",
-          "parameterTypes": [
-            "org.miaixz.bus.image.plugin.CGetForward",
-            "java.net.URL"
-          ]
-        },
-        {
-          "name": "configureStorageSOPClass",
-          "parameterTypes": [
-            "org.miaixz.bus.image.plugin.CGetForward",
-            "java.lang.String",
-            "java.lang.String"
-          ]
         },
         {
           "name": "createServiceRegistry",
@@ -74252,6 +74540,9 @@
         },
         {
           "name": "DeflatedExplicitVRLittleEndian"
+        },
+        {
+          "name": "DeflatedImageFrameCompression"
         },
         {
           "name": "DeformableSpatialRegistrationStorage"

@@ -19,6 +19,7 @@
 */
 package org.miaixz.bus.image.builtin;
 
+import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -1779,6 +1780,11 @@ public class AnatomicRegion {
     private static final Map<CategoryBuilder, List<Code>> STANDARD_CATEGORIES;
 
     /**
+     * Retired SNOMED RT identifiers mapped to SNOMED CT concept identifiers.
+     */
+    private static final Properties RETIRED_REGIONS = new Properties();
+
+    /**
      * The extension category map value.
      */
     private static final AtomicReference<Map<CategoryBuilder, List<Code>>> EXTENSION_CATEGORIES = new AtomicReference<>(
@@ -2100,6 +2106,13 @@ public class AnatomicRegion {
         BODY_PART_EXAMINED.put("ZYGOMA", Zygoma);
 
         STANDARD_CATEGORIES = createCategoryMap();
+        try (var stream = AnatomicRegion.class.getResourceAsStream("snomed-rt.properties")) {
+            if (stream != null) {
+                RETIRED_REGIONS.load(stream);
+            }
+        } catch (IOException e) {
+            throw new ExceptionInInitializerError(e);
+        }
     }
 
     /**
@@ -2122,16 +2135,17 @@ public class AnatomicRegion {
     }
 
     /**
-     * Executes the body part of operation.
+     * Finds the Body Part Examined term for a current or retired region code.
      *
-     * @param code the code.
-     * @return the operation result.
+     * @param code the region code, or {@code null}.
+     * @return the matching term, or {@code null} if no term is registered.
      */
     public static String bodyPartOf(Code code) {
         if (code == null) {
             return null;
         }
-        return BODY_PART_EXAMINED.entrySet().stream().filter(entry -> entry.getValue().equalsIgnoreMeaning(code))
+        Code region = resolveRegion(code);
+        return BODY_PART_EXAMINED.entrySet().stream().filter(entry -> entry.getValue().equalsIgnoreMeaning(region))
                 .map(Map.Entry::getKey).findFirst().orElse(null);
     }
 
@@ -2250,10 +2264,10 @@ public class AnatomicRegion {
     }
 
     /**
-     * Reads the region.
+     * Reads the coded anatomic region, falling back to Body Part Examined when the sequence is absent.
      *
-     * @param attributes the attributes.
-     * @return the operation result.
+     * @param attributes the DICOM dataset.
+     * @return the region code, or {@code null} when neither attribute identifies a region.
      */
     public static Code readRegion(Attributes attributes) {
         if (attributes == null) {
@@ -2261,9 +2275,38 @@ public class AnatomicRegion {
         }
         Attributes item = attributes.getNestedDataset(Tag.AnatomicRegionSequence);
         if (item != null) {
-            return new Code(item);
+            return resolveRegion(new Code(item));
         }
         return codeOf(attributes.getString(Tag.BodyPartExamined));
+    }
+
+    /**
+     * Resolves retired SNOMED identifiers without changing private extensions or the source dataset.
+     *
+     * @param code the code read from the region sequence.
+     * @return the corresponding SNOMED CT code, or the original code when no mapping applies.
+     */
+    private static Code resolveRegion(Code code) {
+        String scheme = normalizeBodyPartExamined(code.getCodingSchemeDesignator());
+        if (!("SRT".equals(scheme) || "SNM3".equals(scheme) || "99SDM".equals(scheme))
+                || getExtendedCategory(code.getContextGroupExtensionCreatorUID()).isPresent()) {
+            return code;
+        }
+        String concept = RETIRED_REGIONS.getProperty(code.getCodeValue().trim());
+        if (concept == null) {
+            return code;
+        }
+        Code standard = STANDARD_CATEGORIES.get(Category.ALL_REGIONS).stream()
+                .filter(region -> concept.equals(region.getCodeValue())).findFirst().orElse(null);
+        if (standard != null && code.getContextUID() == null && code.getContextIdentifier() == null
+                && code.getContextGroupExtensionCreatorUID() == null && code.getContextGroupExtensionFlag() == null) {
+            return standard;
+        }
+        Attributes item = code.toItem();
+        item.setString(Tag.CodeValue, VR.SH, concept);
+        item.setString(Tag.CodingSchemeDesignator, VR.SH, "SCT");
+        item.remove(Tag.CodingSchemeVersion);
+        return new Code(item);
     }
 
     /**

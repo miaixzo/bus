@@ -267,12 +267,16 @@ public class GetSCU implements AutoCloseable {
     }
 
     /**
-     * Adds an offered storage SOP class for the C-STORE sub-operations.
+     * Offers a storage SOP class for C-STORE sub-operations while a presentation context identifier is available.
      *
      * @param cuid   The SOP Class UID.
      * @param tsuids The transfer syntax UIDs to offer for this SOP class.
      */
     public void addOfferedStorageSOPClass(String cuid, String... tsuids) {
+        if (rq.getNumberOfPresentationContexts() >= CGet.MAX_PRESENTATION_CONTEXTS) {
+            Logger.warn(false, "Image", "No presentation context left for storage class {}", cuid);
+            return;
+        }
         if (!rq.containsPresentationContextFor(cuid)) {
             rq.addRoleSelection(new RoleSelection(cuid, false, true));
         }

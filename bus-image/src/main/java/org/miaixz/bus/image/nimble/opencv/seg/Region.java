@@ -104,7 +104,7 @@ public class Region {
     }
 
     /**
-     * Builds the segment list.
+     * Builds a mutable list of root segments, including when the input is empty.
      *
      * @param binary the binary.
      * @return the operation result.
@@ -114,7 +114,7 @@ public class Region {
     }
 
     /**
-     * Builds the segment list.
+     * Builds a mutable list of root segments, including when the input is empty.
      *
      * @param binary the binary.
      * @param offset the offset.
@@ -122,7 +122,7 @@ public class Region {
      */
     public static List<Segment> buildSegmentList(PlanarImage binary, Point offset) {
         if (binary == null) {
-            return List.of();
+            return new ArrayList<>();
         }
         var contours = new ArrayList<MatOfPoint>();
         var hierarchy = new Mat();
@@ -136,7 +136,7 @@ public class Region {
     }
 
     /**
-     * Builds the segment list.
+     * Builds a mutable list of root segments, including when the input is empty.
      *
      * @param contours  the contours.
      * @param hierarchy the hierarchy.
@@ -283,7 +283,7 @@ public class Region {
      */
     private static List<Segment> buildSegmentListFromContours(List<? extends Mat> contours, Mat hierarchy) {
         if (contours == null || hierarchy == null || contours.isEmpty()) {
-            return List.of();
+            return new ArrayList<>();
         }
         int count = contours.size();
         if (CvType.depth(hierarchy.type()) != CvType.CV_32S || hierarchy.total() * hierarchy.channels() < 4L * count) {

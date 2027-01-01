@@ -147,7 +147,7 @@ public class ImageRendering {
         Objects.requireNonNull(img);
         List<EmbeddedOverlay> embeddedOverlays = Objects.requireNonNull(desc).getEmbeddedOverlay();
 
-        if (embeddedOverlays.isEmpty()) {
+        if (embeddedOverlays.isEmpty() || img.depth() > CvType.CV_16S) {
             return img;
         }
 

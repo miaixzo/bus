@@ -32,6 +32,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.FileKit;
 import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.Tag;
+import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.galaxy.SupplierEx;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.io.ImageInputStream;
@@ -127,7 +128,7 @@ public class Transcoder {
      * @param srcPath      the path to a single source DICOM file; it must exist and be a regular file, not a directory
      * @param outputStream the output stream where the transcoded data will be written
      * @param params       the DICOM conversion parameters
-     * @throws IOException if an I/O error occurs
+     * @throws IOException if the source cannot be decoded or the selected encoding cannot be written
      */
     public static void dcm2dcm(Path srcPath, OutputStream outputStream, TranscodeParam params) throws IOException {
         String sourceSyntax;
@@ -153,46 +154,38 @@ public class Transcoder {
             return;
         }
         ImageReader reader = new ImageReader(IMAGE_READER_SPI);
-        reader.setInput(new ImageFileInputStream(srcPath), false, false);
+        try {
+            reader.setInput(new ImageFileInputStream(srcPath), false, false);
 
-        ImageMetaData imageMetaData = reader.getStreamMetadata();
-        if (imageMetaData == null) {
-            throw new IOException("No DICOM metadata available from the image reader");
-        }
-        Attributes dataSet = new Attributes(imageMetaData.getDicomObject());
-        dataSet.remove(Tag.PixelData);
-
-        Editable<PlanarImage> mask = getMask(dataSet, params);
-        ImageReadParam dicomParams = params.getReadParam();
-        if (dicomParams == null) {
-            dicomParams = IMAGE_READ_PARAM;
-        } else {
-            dicomParams.setReleaseImageAfterProcessing(true);
-        }
-        List<SupplierEx<PlanarImage, IOException>> images = reader.getLazyPlanarImages(dicomParams, mask);
-        String dstTsuid = params.getOutputTsuid();
-        JpegWriteParam writeParams = params.getWriteJpegParam();
-        ImageDescriptor desc = imageMetaData.getImageDescriptor();
-
-        ImageOutputData imgData = new ImageOutputData(images, desc, dstTsuid);
-        if (!dstTsuid.equals(imgData.getTsuid())) {
-            dstTsuid = imgData.getTsuid();
-            if (!ImageOutputData.isNativeSyntax(dstTsuid)) {
-                writeParams = JpegWriteParam.buildDicomImageWriteParam(dstTsuid);
+            ImageMetaData imageMetaData = reader.getStreamMetadata();
+            if (imageMetaData == null) {
+                throw new IOException("No DICOM metadata available from the image reader");
             }
-            Logger.warn(false, "Image", "Transcoding into {} is not possible, decompressing {}", dstTsuid, srcPath);
-        }
-        try (ImageOutputStream dos = new ImageOutputStream(outputStream, dstTsuid)) {
-            dos.writeFileMetaInformation(dataSet.createFileMetaInformation(dstTsuid));
-            if (ImageOutputData.isNativeSyntax(dstTsuid)) {
-                imgData.writRawImageData(dos, dataSet);
+            Attributes dataSet = new Attributes(imageMetaData.getDicomObject());
+            dataSet.remove(Tag.PixelData);
+
+            Editable<PlanarImage> mask = getMask(dataSet, params);
+            ImageReadParam dicomParams = params.getReadParam();
+            if (dicomParams == null) {
+                dicomParams = IMAGE_READ_PARAM;
             } else {
-                int[] jpegWriteParams = imgData
-                        .adaptTagsToCompressedImage(dataSet, imgData.getFirstImage().get(), desc, writeParams);
-                imgData.writeCompressedImageData(dos, dataSet, jpegWriteParams);
+                dicomParams.setReleaseImageAfterProcessing(true);
             }
-        } catch (Exception e) {
-            Logger.error(false, "Image", "Transcoding image data", e);
+            List<SupplierEx<PlanarImage, IOException>> images = reader.getLazyPlanarImages(dicomParams, mask);
+            String dstTsuid = params.getOutputTsuid();
+            JpegWriteParam writeParams = params.getWriteJpegParam();
+            ImageDescriptor desc = imageMetaData.getImageDescriptor();
+
+            ImageOutputData imgData = new ImageOutputData(images, desc, dstTsuid);
+            if (!dstTsuid.equals(imgData.getTsuid())) {
+                Logger.warn(false, "Image", "Using {} instead of {} for {}", imgData.getTsuid(), dstTsuid, srcPath);
+                dstTsuid = imgData.getTsuid();
+            }
+            try (ImageOutputStream dos = new ImageOutputStream(outputStream, UID.ExplicitVRLittleEndian.uid)) {
+                dos.writeFileMetaInformation(dataSet.createFileMetaInformation(dstTsuid));
+                dos.switchTransferSyntax(dstTsuid);
+                imgData.writeImageData(dos, dataSet, writeParams);
+            }
         } finally {
             reader.dispose();
         }

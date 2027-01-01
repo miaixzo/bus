@@ -21,11 +21,8 @@ package org.miaixz.bus.image.plugin;
 
 import java.io.IOException;
 import java.io.Serial;
-import java.net.URL;
 import java.security.GeneralSecurityException;
 import java.text.MessageFormat;
-import java.util.Map.Entry;
-import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -35,8 +32,6 @@ import java.util.concurrent.TimeoutException;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.IoKit;
-import org.miaixz.bus.core.xyz.ResourceKit;
-import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.image.*;
 import org.miaixz.bus.image.galaxy.EditorContext;
 import org.miaixz.bus.image.galaxy.ImageProgress;
@@ -337,12 +332,16 @@ public class CGetForward implements AutoCloseable {
     }
 
     /**
-     * Adds an offered storage SOP class.
+     * Offers a storage SOP class while a presentation context identifier is available.
      *
      * @param cuid   the SOP Class UID.
      * @param tsuids the transfer syntax UIDs.
      */
     public void addOfferedStorageSOPClass(String cuid, String... tsuids) {
+        if (rq.getNumberOfPresentationContexts() >= CGet.MAX_PRESENTATION_CONTEXTS) {
+            Logger.warn(false, "Image", "No presentation context left for storage class {}", cuid);
+            return;
+        }
         if (!rq.containsPresentationContextFor(cuid)) {
             rq.addRoleSelection(new RoleSelection(cuid, false, true));
         }
@@ -590,45 +589,6 @@ public class CGetForward implements AutoCloseable {
     }
 
     /**
-     * Configures the related SOP classes for the C-GET operation.
-     *
-     * @param getSCU the {@code CGetForward} instance.
-     * @param url    the URL to the properties file for SOP classes.
-     */
-    private static void configureRelatedSOPClass(CGetForward getSCU, URL url) {
-        Properties p = new Properties();
-        try {
-            if (url != null) {
-                p.load(url.openStream());
-            } else {
-                url = ResourceKit.getResourceUrl("sop-classes-tcs.properties", CGet.class);
-                p.load(url.openStream());
-            }
-        } catch (IOException e) {
-            Logger.error(false, "Image", "Cannot read sop-classes", e);
-        }
-
-        for (Entry<Object, Object> entry : p.entrySet()) {
-            configureStorageSOPClass(getSCU, (String) entry.getKey(), (String) entry.getValue());
-        }
-    }
-
-    /**
-     * Configures a storage SOP class with its transfer syntaxes.
-     *
-     * @param getSCU the {@code CGetForward} instance.
-     * @param cuid   the SOP Class UID.
-     * @param tsuids the transfer syntax UIDs.
-     */
-    private static void configureStorageSOPClass(CGetForward getSCU, String cuid, String tsuids) {
-        String[] ts = StringKit.splitToArray(tsuids, Symbol.SEMICOLON);
-        for (int i = 0; i < ts.length; i++) {
-            ts[i] = UID.toUID(ts[i]);
-        }
-        getSCU.addOfferedStorageSOPClass(UID.toUID(cuid), ts);
-    }
-
-    /**
      * Creates the DICOM service registry.
      *
      * @return the service registry.
@@ -699,7 +659,9 @@ public class CGetForward implements AutoCloseable {
                     options.getTsuidOrder(),
                     options.getQueryOptions().contains(QueryOption.RELATIONAL));
 
-            configureRelatedSOPClass(forward, null);
+            for (var offer : CGet.storageContexts(null, null)) {
+                forward.addOfferedStorageSOPClass(offer.getAbstractSyntax(), offer.getTransferSyntaxes());
+            }
 
             if ("SERIES".equals(queryRetrieveLevel)) {
                 forward.addKey(Tag.QueryRetrieveLevel, "SERIES");

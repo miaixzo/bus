@@ -22,6 +22,7 @@ package org.miaixz.bus.image.nimble.opencv.waveform;
 import java.nio.file.Path;
 import java.util.Objects;
 
+import org.miaixz.bus.image.nimble.opencv.ImageIOHandler;
 import org.miaixz.bus.opencv.core.CvType;
 import org.miaixz.bus.opencv.core.Mat;
 import org.miaixz.bus.opencv.core.MatOfDouble;
@@ -222,7 +223,7 @@ public final class T261WaveformReader implements WaveformReader {
         MatOfDouble lengthsMat = new MatOfDouble(lengths);
         try {
             DicomWaveformReader reader = new DicomWaveformReader();
-            if (!reader.openFile(file.toString(), positionsMat, lengthsMat)) {
+            if (!reader.openFile(ImageIOHandler.toNativePath(file), positionsMat, lengthsMat)) {
                 throw new IllegalArgumentException("Not a decodable T.261 waveform stream: " + file);
             }
             return new T261WaveformReader(reader, samplingFrequency);

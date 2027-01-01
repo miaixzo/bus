@@ -95,6 +95,17 @@ public class ImageFileInputStream extends ImageInputStream implements ImageReade
     }
 
     /**
+     * Builds a bulk-data URI that can be reopened as a file, including a Windows network share.
+     *
+     * @param path source dataset or spool path
+     * @return a file URI without a server authority, or the provider URI outside the default file system
+     */
+    public static String toBulkDataUri(Path path) {
+        return path.getFileSystem() == FileSystems.getDefault() ? path.toFile().toURI().toString()
+                : path.toUri().toString();
+    }
+
+    /**
      * Gets the path.
      *
      * @return the path.

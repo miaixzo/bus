@@ -21,14 +21,17 @@ package org.miaixz.bus.image.nimble;
 
 import java.awt.image.BufferedImage;
 import java.awt.image.Raster;
+import java.io.EOFException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
+import java.util.zip.DataFormatException;
+import java.util.zip.Inflater;
 
 import javax.imageio.ImageTypeSpecifier;
 import javax.imageio.metadata.IIOMetadata;
@@ -52,6 +55,7 @@ import org.miaixz.bus.image.nimble.codec.TransferSyntaxType;
 import org.miaixz.bus.image.nimble.codec.jpeg.JPEGParser;
 import org.miaixz.bus.image.nimble.opencv.ImageCV;
 import org.miaixz.bus.image.nimble.opencv.ImageConversion;
+import org.miaixz.bus.image.nimble.opencv.ImageIOHandler;
 import org.miaixz.bus.image.nimble.opencv.ImageTransformer;
 import org.miaixz.bus.image.nimble.opencv.OpenCVNativeLoader;
 import org.miaixz.bus.image.nimble.opencv.PlanarImage;
@@ -148,6 +152,11 @@ public class ImageReader extends javax.imageio.ImageReader {
      * DICOM image file input stream.
      */
     private ImageFileInputStream dis;
+
+    /**
+     * Native pixel stream cached for dataset inflation or frames sharing a partial byte.
+     */
+    private byte[] nativePixelData;
 
     /**
      * Creates a new instance.
@@ -251,6 +260,9 @@ public class ImageReader extends javax.imageio.ImageReader {
     public ImageDescriptor getImageDescriptor() {
         if (bdis != null)
             return bdis.getImageDescriptor();
+        if (dis == null) {
+            throw new IllegalStateException("No image input configured");
+        }
         return dis.getImageDescriptor();
     }
 
@@ -377,6 +389,9 @@ public class ImageReader extends javax.imageio.ImageReader {
      * @throws IOException if an I/O error occurs.
      */
     public PlanarImage getPlanarImage(int frame, ImageReadParam param) throws IOException {
+        if (frame < 0 || frame >= getImageDescriptor().getFrames()) {
+            return null;
+        }
         PlanarImage img = getRawImage(frame, param);
         ImageDescriptor desc = dis == null ? bdis.getImageDescriptor() : dis.getMetadata().getImageDescriptor();
         PlanarImage out = img;
@@ -450,7 +465,11 @@ public class ImageReader extends javax.imageio.ImageReader {
         if (dis == null) {
             return getRawImageFromBytes(frame, param);
         } else {
-            return getRawImageFromFile(frame, param);
+            try {
+                return getRawImageFromFile(frame, param);
+            } catch (IOException | CvException failure) {
+                throw new IOException("Cannot read pixel data for frame " + frame + " in " + dis.getPath(), failure);
+            }
         }
     }
 
@@ -495,8 +514,12 @@ public class ImageReader extends javax.imageio.ImageReader {
      * @return true if the syntax is supported; otherwise false.
      */
     public static boolean isSupportedSyntax(String uid) {
-        return switch (UID.from(uid)) {
-            case UID.ImplicitVRLittleEndian, UID.ExplicitVRLittleEndian, UID.ExplicitVRBigEndian, UID.RLELossless, UID.JPEGBaseline8Bit, UID.JPEGExtended12Bit, UID.JPEGSpectralSelectionNonHierarchical68, UID.JPEGFullProgressionNonHierarchical1012, UID.JPEGLossless, UID.JPEGLosslessSV1, UID.JPEGLSLossless, UID.JPEGLSNearLossless, UID.JPEG2000Lossless, UID.JPEG2000, UID.JPEG2000MCLossless, UID.JPEG2000MC, UID.HTJ2KLossless, UID.HTJ2KLosslessRPCL, UID.HTJ2K, UID.JPEGXL, UID.JPEGXLLossless, UID.JPEGXLJPEGRecompression -> true;
+        UID syntax = UID.from(uid);
+        if (syntax == null) {
+            return false;
+        }
+        return switch (syntax) {
+            case UID.ImplicitVRLittleEndian, UID.ExplicitVRLittleEndian, UID.ExplicitVRBigEndian, UID.RLELossless, UID.JPEGBaseline8Bit, UID.JPEGExtended12Bit, UID.JPEGSpectralSelectionNonHierarchical68, UID.JPEGFullProgressionNonHierarchical1012, UID.JPEGLossless, UID.JPEGLosslessSV1, UID.JPEGLSLossless, UID.JPEGLSNearLossless, UID.JPEG2000Lossless, UID.JPEG2000, UID.JPEG2000MCLossless, UID.JPEG2000MC, UID.HTJ2KLossless, UID.HTJ2KLosslessRPCL, UID.HTJ2K, UID.JPEGXL, UID.JPEGXLLossless, UID.JPEGXLJPEGRecompression, UID.EncapsulatedUncompressedExplicitVRLittleEndian, UID.DeflatedImageFrameCompression, UID.DeflatedExplicitVRLittleEndian -> true;
             default -> false;
         };
     }
@@ -574,7 +597,7 @@ public class ImageReader extends javax.imageio.ImageReader {
             dis.setIncludeBulkData(ImageInputStream.IncludeBulkData.URI);
             dis.setBulkDataDescriptor(BULK_DATA_DESCRIPTOR);
             // Avoid copying pixelData to temporary file
-            dis.setURI(dis.getPath().toUri().toString());
+            dis.setURI(ImageFileInputStream.toBulkDataUri(dis.getPath()));
         } else if (input instanceof BytesWithImageDescriptor) {
             this.bdis = (BytesWithImageDescriptor) input;
         } else {
@@ -615,20 +638,24 @@ public class ImageReader extends javax.imageio.ImageReader {
             throw new IOException("No BytesWithImageDescriptor found");
         }
         ImageDescriptor desc = getImageDescriptor();
-        int bitsStored = desc.getBitsStored();
         String tsuid = bdis.getTransferSyntax();
         TransferSyntaxType type = TransferSyntaxType.forUID(tsuid);
         Photometric pmi = desc.getPhotometricInterpretation();
-        boolean rawData = type == TransferSyntaxType.NATIVE || type == TransferSyntaxType.RLE;
-        int dcmFlags = (type.canEncodeSigned() && desc.isSigned()) ? Imgcodecs.DICOM_FLAG_SIGNED
-                : Imgcodecs.DICOM_FLAG_UNSIGNED;
+        if (isEncapsulatedNative(tsuid)) {
+            return decodeNativeFrame(bdis.getBytes(frame), tsuid, desc, param);
+        }
+        boolean rawData = type == TransferSyntaxType.NATIVE || type == TransferSyntaxType.RLE
+                || type == TransferSyntaxType.DEFLATED;
+        int dcmFlags = (type.canEncodeSigned() && desc.isSigned()
+                && !(rawData && StoredValue.needsUnsignedDecoding(desc))) ? Imgcodecs.DICOM_FLAG_SIGNED
+                        : Imgcodecs.DICOM_FLAG_UNSIGNED;
         if (!rawData && byteYbr2rgb(pmi, tsuid, frame, param)) {
             dcmFlags |= Imgcodecs.DICOM_FLAG_YBR;
             if (type == TransferSyntaxType.JPEG_LS) {
                 dcmFlags |= Imgcodecs.DICOM_FLAG_FORCE_RGB_CONVERSION;
             }
         }
-        if (bdis.isBigEndian()) {
+        if (bdis.isBigEndian() && bdis.getPixelDataVR().numEndianBytes() > 1) {
             dcmFlags |= Imgcodecs.DICOM_FLAG_BIGENDIAN;
         }
         if (bdis.isFloatPixelData()) {
@@ -637,24 +664,129 @@ public class ImageReader extends javax.imageio.ImageReader {
         if (UID.RLELossless.uid.equals(tsuid)) {
             dcmFlags |= Imgcodecs.DICOM_FLAG_RLE;
         }
-        Mat buf = null;
-        try {
-            ByteBuffer b = bdis.getBytes(frame);
-            buf = new Mat(1, b.limit(), CvType.CV_8UC1);
-            buf.put(0, 0, b.array());
-            if (rawData) {
-                int bits = bitsStored <= 8 && desc.getBitsAllocated() > 8 ? 9 : bitsStored; // Fix #94
-                int streamVR = bdis.getPixelDataVR().numEndianBytes();
-                MatOfInt dicomparams = new MatOfInt(Imgcodecs.IMREAD_UNCHANGED, dcmFlags, desc.getColumns(),
-                        desc.getRows(), Imgcodecs.DICOM_CP_UNKNOWN, desc.getSamples(), bits,
-                        desc.isBanded() ? Imgcodecs.ILV_NONE : Imgcodecs.ILV_SAMPLE, streamVR);
-                ImageCV imageCV = ImageCV.fromMat(Imgcodecs.dicomRawMatRead(buf, dicomparams, pmi.name()));
-                return applyReleaseImageAfterProcessing(imageCV, param);
+        return decodeBytes(
+                bdis.getBytes(frame),
+                desc,
+                dcmFlags,
+                rawData,
+                bdis.getPixelDataVR().numEndianBytes(),
+                param);
+    }
+
+    /**
+     * Decodes one frame without changing the source buffer's position, including direct and sliced buffers.
+     *
+     * @param bytes    frame bytes up to the buffer limit
+     * @param desc     pixel layout for the frame
+     * @param flags    native decoder flags
+     * @param raw      whether to decode native or RLE bytes
+     * @param streamVR endian unit size of the source value representation
+     * @param param    optional image ownership settings
+     * @return decoded samples normalized to the declared stored range
+     * @throws IOException if the frame is empty or cannot be decoded
+     */
+    private static ImageCV decodeBytes(
+            ByteBuffer bytes,
+            ImageDescriptor desc,
+            int flags,
+            boolean raw,
+            int streamVR,
+            ImageReadParam param) throws IOException {
+        ByteBuffer source = bytes.slice();
+        if (!source.hasRemaining()) {
+            throw new IOException("Empty pixel data");
+        }
+        if (raw && desc.isBanded() && desc.getSamples() == 3 && desc.getPhotometricInterpretation() == Photometric.RGB
+                && (flags & Imgcodecs.DICOM_FLAG_RLE) == 0) {
+            int unit = desc.getBitsAllocated() / Byte.SIZE;
+            int pixels = Math.multiplyExact(desc.getColumns(), desc.getRows());
+            int plane = Math.multiplyExact(pixels, unit);
+            if (unit == 0 || source.remaining() < 3L * plane) {
+                throw new EOFException("Incomplete planar color samples");
             }
-            ImageCV imageCV = ImageCV.fromMat(Imgcodecs.dicomJpgMatRead(buf, dcmFlags, Imgcodecs.IMREAD_UNCHANGED));
-            return applyReleaseImageAfterProcessing(imageCV, param);
+            byte[] interleaved = new byte[3 * plane];
+            for (int c = 0; c < 3; c++) {
+                for (int p = 0; p < pixels; p++) {
+                    source.get(c * plane + p * unit, interleaved, (p * 3 + c) * unit, unit);
+                }
+            }
+            source = ByteBuffer.wrap(interleaved);
+        }
+        Mat buffer = new Mat(1, source.remaining(), CvType.CV_8UC1);
+        try {
+            if (source.hasArray()) {
+                buffer.put(0, 0, source.array(), source.arrayOffset(), source.remaining());
+            } else {
+                byte[] data = new byte[source.remaining()];
+                source.get(data);
+                buffer.put(0, 0, data);
+            }
+            Mat decoded;
+            if (raw) {
+                MatOfInt parameters = rawParameters(desc, flags, streamVR, false);
+                try {
+                    decoded = Imgcodecs.dicomRawMatRead(buffer, parameters, desc.getPhotometricInterpretation().name());
+                } finally {
+                    parameters.release();
+                }
+            } else {
+                decoded = Imgcodecs.dicomJpgMatRead(buffer, flags, Imgcodecs.IMREAD_UNCHANGED);
+            }
+            return decodedImage(decoded, desc, raw, param);
         } finally {
-            closeMat(buf);
+            buffer.release();
+        }
+    }
+
+    /**
+     * Builds the native decoder parameters without narrowing samples stored in wider containers.
+     *
+     * @param desc     pixel layout of the source frame
+     * @param flags    native decoder flags
+     * @param streamVR endian unit size of the input stream
+     * @param file     whether the source still has its on-disk sample layout
+     * @return parameter matrix owned by the caller
+     */
+    private static MatOfInt rawParameters(ImageDescriptor desc, int flags, int streamVR, boolean file) {
+        int bits = desc.getBitsStored();
+        if (bits <= 8 && desc.getBitsAllocated() > 8) {
+            bits = 9;
+        }
+        return new MatOfInt(Imgcodecs.IMREAD_UNCHANGED, flags, desc.getColumns(), desc.getRows(),
+                Imgcodecs.DICOM_CP_UNKNOWN, desc.getSamples(), bits,
+                desc.isBanded() && (file || desc.getPhotometricInterpretation() != Photometric.RGB
+                        || (flags & Imgcodecs.DICOM_FLAG_RLE) != 0) ? Imgcodecs.ILV_NONE : Imgcodecs.ILV_SAMPLE,
+                streamVR);
+    }
+
+    /**
+     * Rejects empty decoder output and applies stored sample semantics before rendering.
+     *
+     * @param decoded decoder matrix whose ownership is transferred to this method
+     * @param desc    pixel layout of the source frame
+     * @param raw     whether the frame uses an integer container rather than a compressed image codec
+     * @param param   optional image ownership settings
+     * @return image managed according to the requested release policy
+     * @throws IOException if no pixels were decoded
+     */
+    private static ImageCV decodedImage(Mat decoded, ImageDescriptor desc, boolean raw, ImageReadParam param)
+            throws IOException {
+        ImageCV image;
+        try {
+            if (decoded == null || decoded.empty()) {
+                throw new IOException("Cannot decode frame pixel data");
+            }
+            image = ImageCV.fromMat(decoded);
+        } finally {
+            if (!(decoded instanceof ImageCV) || decoded.empty()) {
+                closeMat(decoded);
+            }
+        }
+        try {
+            return applyReleaseImageAfterProcessing(StoredValue.normalize(image, desc, raw), param);
+        } catch (RuntimeException | Error failure) {
+            image.release();
+            throw failure;
         }
     }
 
@@ -668,7 +800,7 @@ public class ImageReader extends javax.imageio.ImageReader {
      */
     protected PlanarImage getRawImageFromFile(int frame, ImageReadParam param) throws IOException {
         if (dis == null) {
-            throw new IOException("No DicomInputStream found");
+            throw new IOException("No image input stream configured");
         }
         Attributes dcm = dis.getMetadata().getDicomObject();
         boolean floatPixData = false;
@@ -689,7 +821,7 @@ public class ImageReader extends javax.imageio.ImageReader {
         ImageDescriptor desc = getImageDescriptor();
         int bitsStored = desc.getBitsStored();
         if (pixdata == null || bitsStored < 1) {
-            throw new IllegalStateException("No pixel data in this DICOM object");
+            throw new IOException("No pixel data in this DICOM object");
         }
         Fragments pixeldataFragments = null;
         BulkData bulkData = null;
@@ -705,27 +837,15 @@ public class ImageReader extends javax.imageio.ImageReader {
             pixeldataFragments = (Fragments) pixdata;
             bigendian = pixeldataFragments.bigEndian();
         }
-        ExtendSegmentedInputImageStream seg = buildSegmentedImageInputStream(frame, pixeldataFragments, bulkData);
-        if (seg.segmentPositions() == null) {
-            return null;
-        }
-        if (seg.segmentPositions().length <= frame) {
-            frame = 0;
-        }
         String tsuid = dis.getMetadata().getTransferSyntaxUID();
         TransferSyntaxType type = TransferSyntaxType.forUID(tsuid);
         Photometric pmi = desc.getPhotometricInterpretation();
         boolean rawData = pixeldataFragments == null || type == TransferSyntaxType.NATIVE
                 || type == TransferSyntaxType.RLE;
-        int dcmFlags = (type.canEncodeSigned() && desc.isSigned()) ? Imgcodecs.DICOM_FLAG_SIGNED
-                : Imgcodecs.DICOM_FLAG_UNSIGNED;
-        if (!rawData && fileYbr2rgb(pmi, tsuid, seg, frame, param)) {
-            dcmFlags |= Imgcodecs.DICOM_FLAG_YBR;
-            if (type == TransferSyntaxType.JPEG_LS) {
-                dcmFlags |= Imgcodecs.DICOM_FLAG_FORCE_RGB_CONVERSION;
-            }
-        }
-        if (bigendian) {
+        int dcmFlags = (type.canEncodeSigned() && desc.isSigned()
+                && !(rawData && StoredValue.needsUnsignedDecoding(desc))) ? Imgcodecs.DICOM_FLAG_SIGNED
+                        : Imgcodecs.DICOM_FLAG_UNSIGNED;
+        if (bigendian && pixeldataVR.vr.numEndianBytes() > 1) {
             dcmFlags |= Imgcodecs.DICOM_FLAG_BIGENDIAN;
         }
         if (floatPixData) {
@@ -734,32 +854,59 @@ public class ImageReader extends javax.imageio.ImageReader {
         if (UID.RLELossless.uid.equals(tsuid)) {
             dcmFlags |= Imgcodecs.DICOM_FLAG_RLE;
         }
-        MatOfDouble positions = null;
-        MatOfDouble lengths = null;
-        try {
-            positions = new MatOfDouble(Arrays.stream(seg.segmentPositions()).asDoubleStream().toArray());
-            lengths = new MatOfDouble(Arrays.stream(seg.segmentLengths()).asDoubleStream().toArray());
-            if (rawData) {
-                int bits = bitsStored <= 8 && desc.getBitsAllocated() > 8 ? 9 : bitsStored;
-                int streamVR = pixeldataVR.vr.numEndianBytes();
-                MatOfInt dicomparams = new MatOfInt(Imgcodecs.IMREAD_UNCHANGED, dcmFlags, desc.getColumns(),
-                        desc.getRows(), Imgcodecs.DICOM_CP_UNKNOWN, desc.getSamples(), bits,
-                        desc.isBanded() ? Imgcodecs.ILV_NONE : Imgcodecs.ILV_SAMPLE, streamVR);
-                ImageCV imageCV = ImageCV.fromMat(
-                        Imgcodecs.dicomRawFileRead(seg.path().toString(), positions, lengths, dicomparams, pmi.name()));
-                return applyReleaseImageAfterProcessing(imageCV, param);
+        boolean packed = desc.getBitsAllocated() == 1
+                && (long) desc.getColumns() * desc.getRows() * desc.getSamples() % Byte.SIZE != 0;
+        if (bulkData != null && (type == TransferSyntaxType.DEFLATED || packed)) {
+            if (nativePixelData == null) {
+                nativePixelData = bulkData.toBytes(pixeldataVR.vr, bigendian);
             }
-            ImageCV imageCV = ImageCV.fromMat(
-                    Imgcodecs.dicomJpgFileRead(
-                            seg.path().toString(),
-                            positions,
-                            lengths,
-                            dcmFlags,
-                            Imgcodecs.IMREAD_UNCHANGED));
-            return applyReleaseImageAfterProcessing(imageCV, param);
+            return decodeBytes(
+                    desc.nativeFrame(nativePixelData, frame),
+                    desc,
+                    dcmFlags,
+                    true,
+                    pixeldataVR.vr.numEndianBytes(),
+                    param);
+        }
+        ExtendSegmentedInputImageStream seg = buildSegmentedImageInputStream(frame, pixeldataFragments, bulkData);
+        if (isEncapsulatedNative(tsuid)) {
+            return decodeNativeFrame(ByteBuffer.wrap(readSegments(seg, Integer.MAX_VALUE)), tsuid, desc, param);
+        }
+        if (!rawData && fileYbr2rgb(pmi, tsuid, seg, param)) {
+            dcmFlags |= Imgcodecs.DICOM_FLAG_YBR;
+            if (type == TransferSyntaxType.JPEG_LS) {
+                dcmFlags |= Imgcodecs.DICOM_FLAG_FORCE_RGB_CONVERSION;
+            }
+        }
+        if (bulkData != null && desc.isBanded() && pmi == Photometric.RGB) {
+            return decodeBytes(
+                    ByteBuffer.wrap(readSegments(seg, Integer.MAX_VALUE)),
+                    desc,
+                    dcmFlags,
+                    true,
+                    pixeldataVR.vr.numEndianBytes(),
+                    param);
+        }
+        String filename = ImageIOHandler.toNativePath(seg.path());
+        var positions = new MatOfDouble(Arrays.stream(seg.segmentPositions()).asDoubleStream().toArray());
+        var lengths = new MatOfDouble(Arrays.stream(seg.segmentLengths()).asDoubleStream().toArray());
+        try {
+            Mat decoded;
+            if (rawData) {
+                MatOfInt parameters = rawParameters(desc, dcmFlags, pixeldataVR.vr.numEndianBytes(), true);
+                try {
+                    decoded = Imgcodecs.dicomRawFileRead(filename, positions, lengths, parameters, pmi.name());
+                } finally {
+                    parameters.release();
+                }
+            } else {
+                decoded = Imgcodecs
+                        .dicomJpgFileRead(filename, positions, lengths, dcmFlags, Imgcodecs.IMREAD_UNCHANGED);
+            }
+            return decodedImage(decoded, desc, rawData, param);
         } finally {
-            closeMat(positions);
-            closeMat(lengths);
+            positions.release();
+            lengths.release();
         }
     }
 
@@ -780,22 +927,29 @@ public class ImageReader extends javax.imageio.ImageReader {
         if (forceToFloat || rescaleSlope.isPresent()) {
             double slope = rescaleSlope.orElse(1.0);
             double intercept = modalityLut.getRescaleIntercept().orElse(0.0);
-            Core.MinMaxLocResult minMax = ImageAdapter.getMinMaxValues(input, desc, frameIndex);
-            Pair<Double, Double> rescale = getRescaleSlopeAndIntercept(slope, intercept, minMax);
-            if (forceToFloat || slope < 0.5 || rangeOutsideLut(rescale, desc)) {
-                if (!reset) {
-                    desc.resetModalityLutForFrame(frameIndex);
+            PlanarImage values = ImageRendering.getImageWithoutEmbeddedOverlay(input, desc, frameIndex);
+            try {
+                Core.MinMaxLocResult minMax = ImageAdapter.getMinMaxValues(values, desc, frameIndex);
+                Pair<Double, Double> rescale = getRescaleSlopeAndIntercept(slope, intercept, minMax);
+                if (forceToFloat || slope < 0.5 || rangeOutsideLut(rescale, desc)) {
+                    if (!reset) {
+                        desc.resetModalityLutForFrame(frameIndex);
+                    }
+                    ImageCV dstImg = new ImageCV();
+                    boolean invertLUT = desc.getPhotometricInterpretation() == Photometric.MONOCHROME1;
+                    double alpha = slope;
+                    double beta = intercept;
+                    if (invertLUT) {
+                        alpha = -slope;
+                        beta = rescale.getRight() + rescale.getLeft() - intercept;
+                    }
+                    values.toImageCV().convertTo(dstImg, CvType.CV_32F, alpha, beta);
+                    return dstImg;
                 }
-                ImageCV dstImg = new ImageCV();
-                boolean invertLUT = desc.getPhotometricInterpretation() == Photometric.MONOCHROME1;
-                double alpha = slope;
-                double beta = intercept;
-                if (invertLUT) {
-                    alpha = -slope;
-                    beta = rescale.getRight() + rescale.getLeft() - intercept;
+            } finally {
+                if (values != input) {
+                    values.release();
                 }
-                input.toImageCV().convertTo(dstImg, CvType.CV_32F, alpha, beta);
-                return dstImg;
             }
         }
         return input;
@@ -818,70 +972,204 @@ public class ImageReader extends javax.imageio.ImageReader {
         int[] length;
         ImageDescriptor desc = getImageDescriptor();
         boolean hasFragments = fragments != null;
+        if (frameIndex < 0 || frameIndex >= desc.getFrames()) {
+            throw new IOException("No frame at index " + frameIndex);
+        }
         if (!hasFragments && bulkData != null) {
-            int frameLength = desc.getPhotometricInterpretation()
-                    .frameLength(desc.getColumns(), desc.getRows(), desc.getSamples(), desc.getBitsAllocated());
+            int frameLength = desc.getFrameLength();
+            if (frameLength < 1 || (frameIndex + 1L) * frameLength > bulkData.longLength()) {
+                throw new EOFException("Missing or truncated pixel data for frame " + frameIndex);
+            }
             offsets = new long[1];
             length = new int[offsets.length];
             offsets[0] = bulkData.offset() + (long) frameIndex * frameLength;
             length[0] = frameLength;
         } else if (hasFragments) {
-            int nbFragments = fragments.size();
-            int numberOfFrame = desc.getFrames();
-            if (numberOfFrame >= nbFragments - 1) {
-                // nbFrames > nbFragments should never happen
-                offsets = new long[1];
-                length = new int[offsets.length];
-                int index = frameIndex < nbFragments - 1 ? frameIndex + 1 : nbFragments - 1;
-                BulkData b = (BulkData) fragments.get(index);
-                offsets[0] = b.offset();
-                length[0] = b.length();
-            } else {
-                if (numberOfFrame == 1) {
-                    offsets = new long[nbFragments - 1];
-                    length = new int[offsets.length];
-                    for (int i = 0; i < length.length; i++) {
-                        BulkData b = (BulkData) fragments.get(i + frameIndex + 1);
-                        offsets[i] = b.offset();
-                        length[i] = b.length();
-                    }
-                } else {
-                    // Multi-frame images, each frame can have multiple fragments.
-                    if (fragmentsPositions.isEmpty()) {
-                        try (SeekableByteChannel channel = Files
-                                .newByteChannel(dis.getPath(), StandardOpenOption.READ)) {
-                            for (int i = 1; i < nbFragments; i++) {
-                                BulkData b = (BulkData) fragments.get(i);
-                                channel.position(b.offset());
-                                try {
-                                    new JPEGParser(channel);
-                                    fragmentsPositions.add(i);
-                                } catch (Exception e) {
-                                    // Not jpeg stream
-                                }
-                            }
-                        }
-                    }
-                    if (fragmentsPositions.size() == numberOfFrame) {
-                        int start = fragmentsPositions.get(frameIndex);
-                        int end = (frameIndex + 1) >= fragmentsPositions.size() ? nbFragments
-                                : fragmentsPositions.get(frameIndex + 1);
-                        offsets = new long[end - start];
-                        length = new int[offsets.length];
-                        for (int i = 0; i < offsets.length; i++) {
-                            BulkData b = (BulkData) fragments.get(start + i);
-                            offsets[i] = b.offset();
-                            length[i] = b.length();
-                        }
-                    } else {
-                        throw new IOException("Cannot match all the fragments to all the frames!");
-                    }
+            int frames = desc.getFrames();
+            if (fragmentsPositions.isEmpty()) {
+                fragmentsPositions.addAll(frameStarts(fragments, frames));
+            }
+            if (fragmentsPositions.size() != frames) {
+                throw new IOException("Cannot match the fragments to all frames");
+            }
+            int start = fragmentsPositions.get(frameIndex);
+            int end = frameIndex + 1 == frames ? fragments.size() : fragmentsPositions.get(frameIndex + 1);
+            offsets = new long[end - start];
+            length = new int[offsets.length];
+            for (int i = 0; i < offsets.length; i++) {
+                if (!(fragments.get(start + i) instanceof BulkData item)) {
+                    throw new IOException("Missing file segment for fragment " + (start + i));
                 }
+                offsets[i] = item.offset();
+                length[i] = item.length();
             }
         } else {
             throw new IOException("Neither fragments nor BulkData!");
         }
-        return new ExtendSegmentedInputImageStream(dis.getPath(), offsets, length, desc);
+        return new ExtendSegmentedInputImageStream(bulkData == null ? dis.getPath() : bulkData.getFile().toPath(),
+                offsets, length, desc);
+    }
+
+    /**
+     * Maps unsigned Basic Offset Table entries to fragment item starts. If the table is missing or invalid, uses JPEG,
+     * JPEG-LS, JPEG 2000 and JPEG XL signatures instead of requiring a complete header in the first fragment.
+     *
+     * @param fragments offset table followed by the encoded frame fragments
+     * @param frames    number of frames declared in the dataset
+     * @return one-based fragment indexes in frame order, or an empty list if the boundaries are ambiguous
+     * @throws IOException if the source file cannot be read
+     */
+    public static List<Integer> frameStarts(Fragments fragments, int frames) throws IOException {
+        List<Integer> starts = new ArrayList<>();
+        if (frames < 1 || fragments.size() <= frames) {
+            return starts;
+        }
+        if (frames == 1 || fragments.size() == frames + 1) {
+            for (int i = 1; i <= frames; i++) {
+                starts.add(i);
+            }
+            return starts;
+        }
+        Object table = fragments.get(0);
+        if (table instanceof BulkData bulk && bulk.longLength() == 4L * frames) {
+            table = bulk.toBytes(VR.OB, false);
+        }
+        long offset = 0;
+        if (table instanceof byte[] bytes && bytes.length == 4L * frames) {
+            ByteBuffer entries = ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            long expected = Integer.toUnsignedLong(entries.getInt());
+            for (int i = 1; i < fragments.size(); i++) {
+                if (i == 1 && expected != 0) {
+                    break;
+                }
+                if (offset == expected) {
+                    starts.add(i);
+                    if (!entries.hasRemaining()) {
+                        return starts;
+                    }
+                    expected = Integer.toUnsignedLong(entries.getInt());
+                }
+                Object item = fragments.get(i);
+                if (item instanceof BulkData bulk) {
+                    offset += 8L + bulk.longLength();
+                } else if (item instanceof byte[] value) {
+                    offset += 8L + value.length;
+                } else {
+                    throw new IOException("Invalid pixel fragment " + i);
+                }
+            }
+            starts.clear();
+        }
+        for (int i = 1; i < fragments.size(); i++) {
+            Object item = fragments.get(i);
+            byte[] header;
+            if (item instanceof BulkData bulk) {
+                try (InputStream stream = bulk.openStream()) {
+                    header = stream.readNBytes(Math.min(12, bulk.length()));
+                }
+            } else if (item instanceof byte[] bytes) {
+                header = bytes;
+            } else {
+                continue;
+            }
+            if (header.length >= 2 && header[0] == -1
+                    && (header[1] == 10 || header.length >= 3 && header[1] == -40 && header[2] == -1
+                            || header.length >= 4 && header[1] == 79 && header[2] == -1 && header[3] == 81)
+                    || header.length >= 8 && ByteBuffer.wrap(header).getInt() == 12
+                            && (ByteBuffer.wrap(header).getInt(4) == 0x6A502020
+                                    || ByteBuffer.wrap(header).getInt(4) == 0x4A584C20)) {
+                starts.add(i);
+            }
+        }
+        return starts.size() == frames && starts.getFirst() == 1 ? starts : List.of();
+    }
+
+    /**
+     * Joins the file segments of one frame, optionally stopping after the JPEG header probe.
+     *
+     * @param seg   file-backed segments for the selected frame
+     * @param limit maximum number of bytes to read
+     * @return contiguous frame bytes or the requested prefix
+     * @throws IOException if the file is truncated or the frame exceeds the Java buffer limit
+     */
+    private static byte[] readSegments(ExtendSegmentedInputImageStream seg, int limit) throws IOException {
+        long size = Arrays.stream(seg.segmentLengths()).asLongStream().sum();
+        if (size <= 0 || size > Integer.MAX_VALUE && limit == Integer.MAX_VALUE) {
+            throw new IOException("Invalid frame length: " + size);
+        }
+        ByteBuffer data = ByteBuffer.allocate((int) Math.min(size, limit));
+        try (var channel = Files.newByteChannel(seg.path())) {
+            for (int i = 0; i < seg.segmentLengths().length && data.hasRemaining(); i++) {
+                channel.position(seg.segmentPositions()[i]);
+                data.limit(data.position() + Math.min(data.remaining(), seg.segmentLengths()[i]));
+                while (data.hasRemaining()) {
+                    if (channel.read(data) < 0) {
+                        throw new EOFException("Incomplete frame segment");
+                    }
+                }
+                data.limit(data.capacity());
+            }
+        }
+        return data.array();
+    }
+
+    /**
+     * Identifies transfer syntaxes carrying one native or raw-deflated frame per fragment.
+     *
+     * @param tsuid transfer syntax UID
+     * @return true if the fragment contains native sample bytes after optional inflation
+     */
+    public static boolean isEncapsulatedNative(String tsuid) {
+        return UID.from(tsuid) != null && TransferSyntaxType.forUID(tsuid) == TransferSyntaxType.ENCAPSULATED_NATIVE;
+    }
+
+    /**
+     * Reads a complete native frame from an encapsulated item, ignoring the even-length item padding.
+     *
+     * @param bytes encoded item bytes
+     * @param tsuid encapsulated native transfer syntax
+     * @param desc  pixel layout of the frame
+     * @param param optional image ownership settings
+     * @return normalized native frame
+     * @throws IOException if the item is truncated or cannot be inflated
+     */
+    private static ImageCV decodeNativeFrame(ByteBuffer bytes, String tsuid, ImageDescriptor desc, ImageReadParam param)
+            throws IOException {
+        int length = desc.getFrameLength();
+        if (length <= 0) {
+            throw new IOException("Invalid native frame length: " + length);
+        }
+        ByteBuffer source = bytes.slice();
+        if (UID.DeflatedImageFrameCompression.uid.equals(tsuid)) {
+            Inflater inflater = new Inflater(true);
+            try {
+                inflater.setInput(source);
+                byte[] data = new byte[length];
+                int written = 0;
+                while (written < length && !inflater.finished()) {
+                    int count = inflater.inflate(data, written, length - written);
+                    if (count == 0) {
+                        break;
+                    }
+                    written += count;
+                }
+                if (written != length
+                        || !inflater.finished() && (inflater.inflate(new byte[1]) != 0 || !inflater.finished())) {
+                    throw new IOException("Deflated frame does not match its declared dimensions");
+                }
+                source = ByteBuffer.wrap(data, 0, written);
+            } catch (DataFormatException failure) {
+                throw new IOException("Invalid deflated image frame", failure);
+            } finally {
+                inflater.end();
+            }
+        }
+        if (source.remaining() < length) {
+            throw new EOFException("Truncated native image frame");
+        }
+        int flags = desc.isSigned() && !StoredValue.needsUnsignedDecoding(desc) ? Imgcodecs.DICOM_FLAG_SIGNED
+                : Imgcodecs.DICOM_FLAG_UNSIGNED;
+        return decodeBytes(source.limit(length), desc, flags, true, Math.max(1, desc.getBitsAllocated() / 8), param);
     }
 
     /**
@@ -895,14 +1183,28 @@ public class ImageReader extends javax.imageio.ImageReader {
      */
     private boolean byteYbr2rgb(Photometric pmi, String tsuid, int frame, ImageReadParam param) {
         BooleanSupplier isYbrModel = () -> {
-            try (SeekableInMemoryByteChannel channel = new SeekableInMemoryByteChannel(bdis.getBytes(frame).array())) {
+            try (SeekableInMemoryByteChannel channel = new SeekableInMemoryByteChannel(
+                    headerPrefix(bdis.getBytes(frame)))) {
                 return isYbrModel(channel, pmi, param);
             } catch (Exception e) {
                 Logger.error(false, "Image", "Cannot read jpeg header", e);
             }
-            return false;
+            return pmi != Photometric.RGB;
         };
         return ybr2rgb(pmi, tsuid, isYbrModel);
+    }
+
+    /**
+     * Copies the encoded frame prefix for color inspection without requiring an array-backed buffer.
+     *
+     * @param bytes encoded frame buffer
+     * @return at most 256 KiB of frame header bytes
+     */
+    private static byte[] headerPrefix(ByteBuffer bytes) {
+        ByteBuffer source = bytes.slice();
+        byte[] header = new byte[Math.min(256 * 1024, source.remaining())];
+        source.get(header);
+        return header;
     }
 
     /**
@@ -921,7 +1223,6 @@ public class ImageReader extends javax.imageio.ImageReader {
      * @param pmi   Photometric interpretation.
      * @param tsuid Transfer syntax UID.
      * @param seg   Segmented input image stream.
-     * @param frame Frame index.
      * @param param Image read parameters.
      * @return true if conversion is required; otherwise false.
      */
@@ -929,16 +1230,14 @@ public class ImageReader extends javax.imageio.ImageReader {
             Photometric pmi,
             String tsuid,
             ExtendSegmentedInputImageStream seg,
-            int frame,
             ImageReadParam param) {
         BooleanSupplier isYbrModel = () -> {
-            try (SeekableByteChannel channel = Files.newByteChannel(dis.getPath(), StandardOpenOption.READ)) {
-                channel.position(seg.segmentPositions()[frame]);
+            try (var channel = new SeekableInMemoryByteChannel(readSegments(seg, 256 * 1024))) {
                 return isYbrModel(channel, pmi, param);
             } catch (IOException e) {
                 Logger.error(false, "Image", "Cannot read jpeg header", e);
             }
-            return false;
+            return pmi != Photometric.RGB;
         };
         return ybr2rgb(pmi, tsuid, isYbrModel);
     }
@@ -979,7 +1278,7 @@ public class ImageReader extends javax.imageio.ImageReader {
             Logger.warn(false, "Image", "Cannot parse jpeg type", e);
         }
         if (tsuid != null && !TransferSyntaxType.isLossyCompression(tsuid)) {
-            return false;
+            return pmi != Photometric.RGB;
         }
         boolean keepRgbForLossyJpeg;
         if (param == null) {
@@ -987,7 +1286,7 @@ public class ImageReader extends javax.imageio.ImageReader {
         } else {
             keepRgbForLossyJpeg = param.getKeepRgbForLossyJpeg().orElse(Boolean.FALSE);
         }
-        if (pmi == Photometric.RGB && !keepRgbForLossyJpeg) {
+        if (pmi != Photometric.RGB || !keepRgbForLossyJpeg) {
             // When RGB has JFIF header or is not RGB component (error from some manufacturers), force JPEG baseline
             // (1.2.840.10008.1.2.4.50) to convert to YBR_FULL_422 color model.
             return !"RGB".equals(parser.getParams().colorPhotometricInterpretation());
@@ -1016,6 +1315,7 @@ public class ImageReader extends javax.imageio.ImageReader {
         dis = null;
         bdis = null;
         fragmentsPositions.clear();
+        nativePixelData = null;
     }
 
     /**
@@ -1041,10 +1341,7 @@ public class ImageReader extends javax.imageio.ImageReader {
         }
         return switch (UID.from(tsuid)) {
             case UID.JPEGBaseline8Bit, UID.JPEGExtended12Bit, UID.JPEGSpectralSelectionNonHierarchical68, UID.JPEGFullProgressionNonHierarchical1012 -> {
-                if (pmi == Photometric.RGB) {
-                    yield isYbrModel.getAsBoolean();
-                }
-                yield true;
+                yield isYbrModel.getAsBoolean();
             }
             default -> pmi.name().startsWith("YBR");
         };

@@ -20,6 +20,7 @@
 package org.miaixz.bus.image.nimble;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.*;
@@ -80,7 +81,9 @@ public class ImageOutputData {
         this.images = new ArrayList<>(images);
         this.desc = Objects.requireNonNull(desc);
         int type = CvType.depth(getFirstImage().get().type());
-        this.tsuid = ImageOutputData.adaptSuitableSyntax(desc.getBitsStored(), type, Objects.requireNonNull(tsuid));
+        String candidate = adaptSuitableSyntax(desc.getBitsStored(), type, Objects.requireNonNull(tsuid));
+        this.tsuid = UID.JPEGLSNearLossless.uid.equals(candidate) && type != CvType.CV_8U
+                && (type != CvType.CV_16U || desc.isSigned()) ? UID.JPEGLSLossless.uid : candidate;
         if (!isSupportedSyntax(this.tsuid)) {
             throw new IllegalStateException(this.tsuid + " is not supported as encoding syntax!");
         }
@@ -112,14 +115,20 @@ public class ImageOutputData {
     }
 
     /**
-     * Executes the adapt suitable syntax operation.
+     * Selects a transfer syntax compatible with the stored precision and encoder sample type.
      *
-     * @param bitStored the bit stored.
-     * @param type      the type.
-     * @param dstTsuid  the dst tsuid.
-     * @return the operation result.
+     * @param bitStored significant bits per input sample
+     * @param type      OpenCV sample depth
+     * @param dstTsuid  requested output transfer syntax UID
+     * @return a compatible syntax UID, or the requested UID when unknown
      */
     public static String adaptSuitableSyntax(int bitStored, int type, String dstTsuid) {
+        if (UID.from(Objects.requireNonNull(dstTsuid)) == null) {
+            return dstTsuid;
+        }
+        if (bitStored <= 1 && !isNativeSyntax(dstTsuid)) {
+            return UID.ExplicitVRLittleEndian.uid;
+        }
         switch (UID.from(dstTsuid)) {
             case UID.ImplicitVRLittleEndian:
             case UID.ExplicitVRLittleEndian:
@@ -144,12 +153,12 @@ public class ImageOutputData {
                 return type <= CvType.CV_16S ? dstTsuid : UID.ExplicitVRLittleEndian.uid;
 
             case UID.JPEGXLLossless:
-                return type <= CvType.CV_32F ? dstTsuid : UID.ExplicitVRLittleEndian.uid;
-
             case UID.JPEGXLJPEGRecompression:
+                return type <= CvType.CV_16S ? UID.JPEGXLLossless.uid : UID.ExplicitVRLittleEndian.uid;
+
             case UID.JPEGXL:
                 return type <= CvType.CV_8S ? dstTsuid
-                        : type <= CvType.CV_32F ? UID.JPEGXLLossless.uid : UID.ExplicitVRLittleEndian.uid;
+                        : type <= CvType.CV_16S ? UID.JPEGXLLossless.uid : UID.ExplicitVRLittleEndian.uid;
 
             default:
                 return dstTsuid;
@@ -157,7 +166,7 @@ public class ImageOutputData {
     }
 
     /**
-     * Executes the adapt tags to compressed image operation.
+     * Updates frame attributes using the precision and color model actually written by the encoder.
      *
      * @param data  the data.
      * @param img   the img.
@@ -176,7 +185,6 @@ public class ImageOutputData {
         int depth = CvType.depth(cvType);
         boolean signed = depth != CvType.CV_8U && (depth != CvType.CV_16U || desc.isSigned());
         int dcmFlags = signed ? Imgcodecs.DICOM_FLAG_SIGNED : Imgcodecs.DICOM_FLAG_UNSIGNED;
-        Photometric pmi = desc.getPhotometricInterpretation();
         int epi = channels == 1 ? Imgcodecs.EPI_Monochrome2 : Imgcodecs.EPI_RGB;
         int bitAllocated = elemSize * 8;
         int bitCompressed = desc.getBitsCompressed();
@@ -227,7 +235,7 @@ public class ImageOutputData {
         }
 
         // Specific case not well supported by jpeg and jpeg-ls encoder that reduce the stream to 8-bit
-        if (ts != TransferSyntaxType.JPEG_2000 && bitCompressed == 8 && bitAllocated == 16) {
+        if (ts != TransferSyntaxType.JPEG_2000 && bitCompressedForEncoder == 8 && bitAllocated == 16) {
             bitCompressedForEncoder = 12;
         }
 
@@ -256,19 +264,19 @@ public class ImageOutputData {
         data.setInt(Tag.Rows, VR.US, img.height());
         data.setInt(Tag.SamplesPerPixel, VR.US, channels);
         data.setInt(Tag.BitsAllocated, VR.US, bitAllocated);
+        bitCompressed = Math.min(bitAllocated, Math.max(bitCompressed, bitCompressedForEncoder));
         data.setInt(Tag.BitsStored, VR.US, bitCompressed);
         data.setInt(Tag.HighBit, VR.US, bitCompressed - 1);
         data.setInt(Tag.PixelRepresentation, VR.US, signed ? 1 : 0);
-        if (img.channels() > 1) {
-            data.setInt(Tag.PlanarConfiguration, VR.US, 0);
-            pmi = Photometric.RGB.compress(tsuid);
+        updatePhotometric(data, img, desc);
+        if (img.channels() > 1 && isAdaptableSyntax(tsuid)) {
+            data.setString(Tag.PhotometricInterpretation, VR.CS, Photometric.YBR_FULL.name());
         }
-        data.setString(Tag.PhotometricInterpretation, VR.CS, pmi.toString());
         return params;
     }
 
     /**
-     * Executes the adapt tags to raw image operation.
+     * Writes the decoded frame layout, including stored precision and color conversion, into the output dataset.
      *
      * @param data the data.
      * @param img  the img.
@@ -281,19 +289,47 @@ public class ImageOutputData {
         data.setInt(Tag.Columns, VR.US, img.width());
         data.setInt(Tag.Rows, VR.US, img.height());
         data.setInt(Tag.SamplesPerPixel, VR.US, channels);
-        int bitsAllocated = (int) img.elemSize1() * 8;
+        int bitsAllocated = isUnsignedInt(img, desc) ? Integer.SIZE : (int) img.elemSize1() * 8;
         int bitsStored = Math.min(desc.getBitsStored(), bitsAllocated);
         data.setInt(Tag.BitsAllocated, VR.US, bitsAllocated);
         data.setInt(Tag.BitsStored, VR.US, bitsStored);
         data.setInt(Tag.HighBit, VR.US, bitsStored - 1);
         data.setInt(Tag.PixelRepresentation, VR.US, signed);
+        updatePhotometric(data, img, desc);
+    }
+
+    /**
+     * Describes the decoded sample order and records irreversible color rounding independently of compression.
+     *
+     * @param data output pixel attributes
+     * @param img  decoded frame
+     * @param desc original color representation
+     */
+    private static void updatePhotometric(Attributes data, PlanarImage img, ImageDescriptor desc) {
         String pmi = desc.getPhotometricInterpretation().toString();
         if (img.channels() > 1) {
+            if (switch (desc.getPhotometricInterpretation()) {
+                case YBR_FULL, YBR_FULL_422, YBR_PARTIAL_422, YBR_PARTIAL_420 -> true;
+                default -> false;
+            }) {
+                data.setString(Tag.LossyImageCompression, VR.CS, "01");
+            }
             pmi = Photometric.RGB.toString();
             data.setInt(Tag.PlanarConfiguration, VR.US, 0);
             RGBImageVoiLut.removePaletteColorLookupTable(data);
         }
         data.setString(Tag.PhotometricInterpretation, VR.CS, pmi);
+    }
+
+    /**
+     * Distinguishes unsigned 32-bit integer samples promoted for exact arithmetic from actual double pixel data.
+     *
+     * @param image decoded frame
+     * @param desc  original pixel description
+     * @return true when output requires unsigned integer words
+     */
+    private static boolean isUnsignedInt(PlanarImage image, ImageDescriptor desc) {
+        return image.depth() == CvType.CV_64F && desc.getBitsAllocated() == Integer.SIZE && !desc.isSigned();
     }
 
     /**
@@ -330,6 +366,9 @@ public class ImageOutputData {
      * @return true if the condition is met; otherwise false.
      */
     public static boolean isAdaptableSyntax(String uid) {
+        if (UID.from(Objects.requireNonNull(uid)) == null) {
+            return false;
+        }
         switch (UID.from(uid)) {
             case UID.JPEGBaseline8Bit:
             case UID.JPEGExtended12Bit:
@@ -349,6 +388,9 @@ public class ImageOutputData {
      * @return true if the condition is met; otherwise false.
      */
     public static boolean isNativeSyntax(String uid) {
+        if (UID.from(Objects.requireNonNull(uid)) == null) {
+            return false;
+        }
         switch (UID.from(uid)) {
             case UID.ImplicitVRLittleEndian:
             case UID.ExplicitVRLittleEndian:
@@ -366,6 +408,10 @@ public class ImageOutputData {
      * @return true if the condition is met; otherwise false.
      */
     public static boolean isSupportedSyntax(String uid) {
+        Objects.requireNonNull(uid, "Transfer syntax UID");
+        if (UID.from(uid) == null) {
+            return false;
+        }
         switch (UID.from(uid)) {
             case UID.ImplicitVRLittleEndian:
             case UID.ExplicitVRLittleEndian:
@@ -392,30 +438,59 @@ public class ImageOutputData {
     }
 
     /**
+     * Writes the dataset and frames using the encoding selected for the decoded samples. Both file and network writers
+     * use this path so that compression fallback updates the same pixel attributes.
+     *
+     * @param stream  destination configured for the selected transfer syntax
+     * @param dataset output attributes without the source pixel data
+     * @param options compression settings, or {@code null} for codec defaults or native output
+     * @throws IOException if a frame cannot be decoded, encoded or written
+     */
+    public void writeImageData(ImageOutputStream stream, Attributes dataset, JpegWriteParam options)
+            throws IOException {
+        if (isNativeSyntax(tsuid)) {
+            writeNativeFrames(stream, dataset);
+            return;
+        }
+        JpegWriteParam settings = options != null && tsuid.equals(options.getTransferSyntaxUid()) ? options
+                : JpegWriteParam.buildDicomImageWriteParam(tsuid);
+        int[] parameters = adaptTagsToCompressedImage(dataset, getFirstImage().get(), desc, settings);
+        writeCompressedImageData(stream, dataset, parameters);
+    }
+
+    /**
      * Writes the compressed image data.
      *
-     * @param dos     the dos.
-     * @param dataSet the data set.
-     * @param params  the params.
-     * @throws IOException if the operation cannot be completed.
+     * @param dos     destination configured for encapsulated pixels
+     * @param dataSet attributes to update with the measured frame compression ratio
+     * @param params  native encoder settings for the selected transfer syntax
+     * @throws IOException if encoding or writing a frame fails
      */
     public void writeCompressedImageData(ImageOutputStream dos, Attributes dataSet, int[] params) throws IOException {
         Mat buf = null;
         MatOfInt dicomParams = null;
         try {
             dicomParams = new MatOfInt(params);
-            double uncompressedFrameSize = frameSizeInBytes(images.get(0).get());
+            PlanarImage first = getFirstImage().get();
+            double uncompressedFrameSize = frameSizeInBytes(first);
             for (int i = 0; i < images.size(); i++) {
-                PlanarImage image = images.get(i).get();
+                PlanarImage image = i == 0 ? first : images.get(i).get();
                 boolean releaseSrc = image.isReleasedAfterProcessing();
                 PlanarImage writeImg = Builder.isJpeg2000(tsuid) || Builder.isJpegXL(tsuid) ? image
                         : RGBImageVoiLut.bgr2rgb(image);
-                if (releaseSrc && !writeImg.equals(image)) {
+                if (releaseSrc && writeImg != image) {
                     image.release();
                 }
-                buf = Imgcodecs.dicomJpgWrite(writeImg.toMat(), dicomParams, Normal.EMPTY);
+                ImageReader.closeMat(buf);
+                buf = null;
+                try {
+                    buf = Imgcodecs.dicomJpgWrite(writeImg.toMat(), dicomParams, Normal.EMPTY);
+                } finally {
+                    if (releaseSrc || writeImg != image) {
+                        writeImg.release();
+                    }
+                }
                 if (buf.empty()) {
-                    writeImg.release();
                     throw new IOException("Native encoding error: null image");
                 }
                 int compressedLength = buf.width() * buf.height() * (int) buf.elemSize();
@@ -425,18 +500,17 @@ public class ImageOutputData {
                     dos.writeHeader(Tag.PixelData, VR.OB, -1);
                     dos.writeHeader(Tag.Item, null, 0);
                 }
-                if (releaseSrc) {
-                    writeImg.release();
-                }
-
                 byte[] bSrcData = new byte[compressedLength];
                 buf.get(0, 0, bSrcData);
-                dos.writeHeader(Tag.Item, null, bSrcData.length);
+                dos.writeHeader(Tag.Item, null, bSrcData.length + (bSrcData.length & 1));
                 dos.write(bSrcData);
+                if ((bSrcData.length & 1) != 0) {
+                    dos.write(0);
+                }
             }
             dos.writeHeader(Tag.SequenceDelimitationItem, null, 0);
-        } catch (Throwable t) {
-            throw new IOException("Native encoding error", t);
+        } catch (RuntimeException failure) {
+            throw new IOException("Native encoding error", failure);
         } finally {
             ImageReader.closeMat(dicomParams);
             ImageReader.closeMat(buf);
@@ -444,75 +518,100 @@ public class ImageOutputData {
     }
 
     /**
-     * Executes the writ raw image data operation.
+     * Writes native pixel data, preserving the original unsigned 32-bit sample width for promoted integer frames.
      *
-     * @param dos  the dos.
-     * @param data the data.
+     * @param dos  output stream configured for native pixels
+     * @param data dataset to update before writing the pixel bytes
+     * @throws UncheckedIOException if the underlying writer or frame supplier fails
      */
     public void writRawImageData(ImageOutputStream dos, Attributes data) {
         try {
-            PlanarImage fistImage = getFirstImage().get();
-            adaptTagsToRawImage(data, fistImage, desc);
-            dos.writeDataset(null, data);
+            writeNativeFrames(dos, data);
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Cannot write native pixel data", failure);
+        }
+    }
 
-            int type = CvType.depth(fistImage.type());
-            int imgSize = fistImage.width() * fistImage.height();
-            int channels = CvType.channels(fistImage.type());
-            int length = images.size() * imgSize * (int) fistImage.elemSize();
-            dos.writeHeader(Tag.PixelData, VR.OB, length);
+    /**
+     * Serializes all native frames as one even-length value with padding only after the final frame.
+     *
+     * @param dos  destination dataset stream
+     * @param data attributes whose pixel layout is updated from the first frame
+     * @throws IOException if a frame cannot be obtained or the output stream fails
+     */
+    private void writeNativeFrames(ImageOutputStream dos, Attributes data) throws IOException {
+        PlanarImage firstImage = getFirstImage().get();
+        adaptTagsToRawImage(data, firstImage, desc);
+        dos.writeDataset(null, data);
 
-            if (type <= CvType.CV_8S) {
-                byte[] srcData = new byte[imgSize * channels];
-                for (SupplierEx<PlanarImage, IOException> image : images) {
-                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
-                    img.get(0, 0, srcData);
-                    dos.write(srcData);
+        int width = firstImage.width();
+        int height = firstImage.height();
+        int layout = firstImage.type();
+        int type = CvType.depth(layout);
+        int imgSize = Math.multiplyExact(width, height);
+        int channels = CvType.channels(layout);
+        boolean unsignedInt = isUnsignedInt(firstImage, desc);
+        int sampleSize = unsignedInt ? Integer.BYTES : (int) firstImage.elemSize1();
+        int length = Math.multiplyExact(Math.multiplyExact(images.size(), imgSize), channels * sampleSize);
+        dos.writeHeader(Tag.PixelData, sampleSize == 1 ? VR.OB : VR.OW, Math.addExact(length, length & 1));
+
+        int count = Math.multiplyExact(imgSize, channels);
+        ByteBuffer buffer = ByteBuffer.allocate(Math.multiplyExact(count, sampleSize)).order(ByteOrder.LITTLE_ENDIAN);
+        Object samples = switch (type) {
+            case CvType.CV_8U, CvType.CV_8S -> buffer.array();
+            case CvType.CV_16U, CvType.CV_16S -> new short[count];
+            case CvType.CV_32S -> new int[count];
+            case CvType.CV_32F -> new float[count];
+            case CvType.CV_64F -> new double[count];
+            default -> throw new IOException("Unsupported native pixel depth: " + type);
+        };
+        for (int i = 0; i < images.size(); i++) {
+            PlanarImage frame = i == 0 ? firstImage : images.get(i).get();
+            PlanarImage rgb = frame;
+            try {
+                if (frame.type() != layout || frame.width() != width || frame.height() != height) {
+                    throw new IOException("Inconsistent pixel layout at frame " + i);
                 }
-            } else if (type <= CvType.CV_16S) {
-                short[] srcData = new short[imgSize * channels];
-                ByteBuffer bb = ByteBuffer.allocate(srcData.length * 2);
-                bb.order(ByteOrder.LITTLE_ENDIAN);
-                for (SupplierEx<PlanarImage, IOException> image : images) {
-                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
-                    img.get(0, 0, srcData);
-                    bb.asShortBuffer().put(srcData);
-                    dos.write(bb.array());
+                rgb = RGBImageVoiLut.bgr2rgb(frame);
+                buffer.clear();
+                switch (samples) {
+                    case byte[] values -> rgb.get(0, 0, values);
+                    case short[] values -> {
+                        rgb.get(0, 0, values);
+                        buffer.asShortBuffer().put(values);
+                    }
+                    case int[] values -> {
+                        rgb.get(0, 0, values);
+                        buffer.asIntBuffer().put(values);
+                    }
+                    case float[] values -> {
+                        rgb.get(0, 0, values);
+                        buffer.asFloatBuffer().put(values);
+                    }
+                    case double[] values -> {
+                        rgb.get(0, 0, values);
+                        if (unsignedInt) {
+                            for (double value : values) {
+                                buffer.putInt((int) (long) value);
+                            }
+                        } else {
+                            buffer.asDoubleBuffer().put(values);
+                        }
+                    }
+                    default -> throw new IOException("Unsupported sample buffer");
                 }
-            } else if (type == CvType.CV_32S) {
-                int[] srcData = new int[imgSize * channels];
-                ByteBuffer bb = ByteBuffer.allocate(srcData.length * 4);
-                bb.order(ByteOrder.LITTLE_ENDIAN);
-                for (SupplierEx<PlanarImage, IOException> image : images) {
-                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
-                    img.get(0, 0, srcData);
-                    bb.asIntBuffer().put(srcData);
-                    dos.write(bb.array());
+                dos.write(buffer.array());
+            } finally {
+                if (rgb != frame) {
+                    rgb.release();
                 }
-            } else if (type == CvType.CV_32F) {
-                float[] srcData = new float[imgSize * channels];
-                ByteBuffer bb = ByteBuffer.allocate(srcData.length * 4);
-                bb.order(ByteOrder.LITTLE_ENDIAN);
-                for (SupplierEx<PlanarImage, IOException> image : images) {
-                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
-                    img.get(0, 0, srcData);
-                    bb.asFloatBuffer().put(srcData);
-                    dos.write(bb.array());
+                if (frame.isReleasedAfterProcessing()) {
+                    frame.release();
                 }
-            } else if (type == CvType.CV_64F) {
-                double[] srcData = new double[imgSize * channels];
-                ByteBuffer bb = ByteBuffer.allocate(srcData.length * 8);
-                bb.order(ByteOrder.LITTLE_ENDIAN);
-                for (SupplierEx<PlanarImage, IOException> image : images) {
-                    PlanarImage img = RGBImageVoiLut.bgr2rgb(image.get());
-                    img.get(0, 0, srcData);
-                    bb.asDoubleBuffer().put(srcData);
-                    dos.write(bb.array());
-                }
-            } else {
-                throw new IllegalStateException("Cannot write this unknown image type");
             }
-        } catch (Exception e) {
-            Logger.error(false, "Image", "Writing raw pixel data", e);
+        }
+        if ((length & 1) != 0) {
+            dos.write(0);
         }
     }
 

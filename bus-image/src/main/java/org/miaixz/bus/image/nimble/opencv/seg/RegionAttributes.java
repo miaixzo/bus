@@ -339,15 +339,15 @@ public class RegionAttributes implements Comparable<RegionAttributes> {
     }
 
     /**
-     * Executes the group regions operation.
+     * Groups regions by prefix and sorts each group in its natural order.
      *
      * @param regions the regions.
      * @param <E>     the region attribute type
-     * @return the operation result.
+     * @return a new mutable map of region groups
      */
     public static <E extends RegionAttributes> Map<String, List<E>> groupRegions(Collection<E> regions) {
         if (regions == null || regions.isEmpty()) {
-            return Collections.emptyMap();
+            return new HashMap<>();
         }
 
         Map<String, List<E>> groupedRegions = new HashMap<>();

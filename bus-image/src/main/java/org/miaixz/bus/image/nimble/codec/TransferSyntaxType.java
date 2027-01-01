@@ -36,6 +36,10 @@ public enum TransferSyntaxType {
      */
     NATIVE(false, false, true, 16, 0),
     /**
+     * Native pixels encapsulated in one uncompressed or individually deflated item per frame.
+     */
+    ENCAPSULATED_NATIVE(true, true, true, 32, 0),
+    /**
      * Constant for the jpeg baseline value.
      */
     JPEG_BASELINE(true, true, false, 8, 0),
@@ -196,6 +200,10 @@ public enum TransferSyntaxType {
             case UID.ExplicitVRLittleEndian:
             case UID.ExplicitVRBigEndian:
                 return NATIVE;
+
+            case UID.EncapsulatedUncompressedExplicitVRLittleEndian:
+            case UID.DeflatedImageFrameCompression:
+                return ENCAPSULATED_NATIVE;
 
             case UID.DeflatedExplicitVRLittleEndian:
                 return DEFLATED;

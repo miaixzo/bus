@@ -42,11 +42,11 @@ public class MetadataParser {
     }
 
     /**
-     * Parses the exif parse metadata.
+     * Parses EXIF tags from the final metadata matrix when its type identifies an EXIF block.
      *
      * @param metadataList  the metadata list.
      * @param metadataTypes the metadata types.
-     * @return the operation result.
+     * @return an unmodifiable list of tag descriptions, or an empty list when EXIF metadata is absent
      */
     public static List<String> parseExifParseMetadata(List<Mat> metadataList, MatOfInt metadataTypes) {
         if (metadataList == null || metadataTypes == null || metadataTypes.empty()) {
@@ -74,7 +74,7 @@ public class MetadataParser {
                 row.release();
             }
         }
-        return result;
+        return java.util.Collections.unmodifiableList(result);
     }
 
     /**

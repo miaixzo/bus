@@ -302,6 +302,10 @@ public enum UID {
      */
     SMPTEST211030PCMDigitalAudio("1.2.840.10008.1.2.7.3", "SMPTE ST 2110-30 PCM Digital Audio"),
     /**
+     * Deflated Image Frame Compression using one raw DEFLATE stream per frame.
+     */
+    DeflatedImageFrameCompression("1.2.840.10008.1.2.8.1", "Deflated Image Frame Compression"),
+    /**
      * Media Storage Directory Storage SOP Class.
      */
     MediaStorageDirectoryStorage("1.2.840.10008.1.3.10", "Media Storage Directory Storage"),

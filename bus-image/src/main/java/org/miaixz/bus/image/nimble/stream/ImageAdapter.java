@@ -38,7 +38,6 @@ import org.miaixz.bus.image.metric.DataWriter;
 import org.miaixz.bus.image.metric.Editable;
 import org.miaixz.bus.image.nimble.*;
 import org.miaixz.bus.image.nimble.codec.TransferSyntaxType;
-import org.miaixz.bus.image.nimble.codec.jpeg.JPEGParser;
 import org.miaixz.bus.image.nimble.opencv.PlanarImage;
 import org.miaixz.bus.logger.Logger;
 
@@ -73,12 +72,12 @@ public class ImageAdapter {
     /**
      * Builds the data writer.
      *
-     * @param data     the data.
-     * @param syntax   the syntax.
-     * @param editable the editable.
-     * @param desc     the desc.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
+     * @param data     source dataset to send
+     * @param syntax   requested and selected encodings
+     * @param editable optional operation applied to decoded frames
+     * @param desc     source frames, or {@code null} for pass-through
+     * @return the writer bound to the selected encoding
+     * @throws IOException if the input frames cannot be prepared for the selected encoding
      */
     public static DataWriter buildDataWriter(
             Attributes data,
@@ -86,8 +85,13 @@ public class ImageAdapter {
             Editable<PlanarImage> editable,
             BytesWithImageDescriptor desc) throws IOException {
         if (desc == null) {
-            syntax.suitable = syntax.original;
+            String selected = passThroughSyntax(data, syntax);
+            syntax.suitable = selected;
             return (out, tsuid) -> {
+                if (!tsuid.equals(syntax.original)
+                        && !(ImageOutputData.isNativeSyntax(selected) && ImageOutputData.isNativeSyntax(tsuid))) {
+                    throw new IOException("Cannot change the pixel encoding without a transcoder: " + tsuid);
+                }
                 try (ImageOutputStream writer = new ImageOutputStream(out, tsuid)) {
                     writer.writeDataset(null, data);
                     writer.finish();
@@ -96,16 +100,24 @@ public class ImageAdapter {
         }
 
         ImageReader reader = new ImageReader(Transcoder.IMAGE_READER_SPI);
-        ImageOutputData imgData = geDicomOutputData(reader, syntax.requested, desc, editable);
-        checkSyntax(syntax, imgData);
+        ImageOutputData imgData;
+        try {
+            imgData = getDicomOutputData(reader, syntax.requested, desc, editable);
+            checkSyntax(syntax, imgData);
+        } catch (IOException | RuntimeException failure) {
+            reader.dispose();
+            throw failure;
+        }
 
         return (out, tsuid) -> {
-            Attributes dataSet = new Attributes(data);
-            dataSet.remove(Tag.PixelData);
             try (ImageOutputStream dos = new ImageOutputStream(out, tsuid)) {
-                writeImage(syntax, desc, imgData, dataSet, tsuid, dos);
-            } catch (Exception e) {
-                Logger.error(false, "Image", "Transcoding image data", e);
+                Attributes dataSet = new Attributes(data);
+                dataSet.remove(Tag.PixelData);
+                if (!imgData.getTsuid().equals(tsuid) && !(ImageOutputData.isNativeSyntax(tsuid)
+                        && ImageOutputData.isNativeSyntax(imgData.getTsuid()))) {
+                    throw new IOException("Negotiated transfer syntax does not match the encoded pixel data: " + tsuid);
+                }
+                writeImage(syntax, imgData, dataSet, dos);
             } finally {
                 reader.dispose();
             }
@@ -113,14 +125,14 @@ public class ImageAdapter {
     }
 
     /**
-     * Executes the check syntax operation.
+     * Records the encoder's actual transfer syntax before file creation or association dispatch.
      *
-     * @param syntax  the syntax.
-     * @param imgData the img data.
+     * @param syntax  requested and selected transfer syntaxes
+     * @param imgData output frames with the selected encoder
      */
     public static void checkSyntax(AdaptTransferSyntax syntax, ImageOutputData imgData) {
-        if (!syntax.requested.equals(imgData.getTsuid())) {
-            syntax.suitable = imgData.getTsuid();
+        syntax.suitable = imgData.getTsuid();
+        if (!syntax.requested.equals(syntax.suitable)) {
             Logger.warn(
                     false,
                     "Image",
@@ -131,12 +143,12 @@ public class ImageAdapter {
     }
 
     /**
-     * Executes the image transcode operation.
+     * Exposes frames for transcoding when both codecs support the operation, otherwise retains the source bytes.
      *
-     * @param data    the data.
-     * @param syntax  the syntax.
-     * @param context the context.
-     * @return the operation result.
+     * @param data    dataset containing the source pixel bytes
+     * @param syntax  original and requested transfer syntaxes
+     * @param context optional pixel editing context
+     * @return a lazy frame provider, or {@code null} when the source payload is retained
      */
     public static BytesWithImageDescriptor imageTranscode(
             Attributes data,
@@ -146,13 +158,28 @@ public class ImageAdapter {
         VR.Holder pixeldataVR = new VR.Holder();
         Object pixdata = data.getValue(Tag.PixelData, pixeldataVR);
         if (pixdata != null && ImageReader.isSupportedSyntax(syntax.original)
+                && (pixdata instanceof Fragments
+                        || !TransferSyntaxType.forUID(syntax.original).isPixeldataEncapsulated())
                 && ImageOutputData.isSupportedSyntax(syntax.requested)
-                && (context.hasPixelProcessing() || isTranscodable(syntax.original, syntax.requested))) {
+                && (context != null && context.hasPixelProcessing()
+                        || isTranscodable(syntax.original, syntax.requested))) {
 
-            ImageDescriptor imdDesc = new ImageDescriptor(data);
-            ByteBuffer[] mfByteBuffer = new ByteBuffer[1];
-            ArrayList<Integer> fragmentsPositions = new ArrayList<>();
             return new BytesWithImageDescriptor() {
+
+                /**
+                 * Pixel layout shared by all frames in the source dataset.
+                 */
+                private final ImageDescriptor imdDesc = new ImageDescriptor(data);
+
+                /**
+                 * One-based fragment indexes resolved when the first encapsulated frame is requested.
+                 */
+                private final ArrayList<Integer> fragmentsPositions = new ArrayList<>();
+
+                /**
+                 * Native pixel bytes fetched once for repeated or out-of-order frame access.
+                 */
+                private byte[] nativePixels;
 
                 /**
                  * Reads the selected native frame or encoded fragments, decoding RLE frames when required.
@@ -162,105 +189,52 @@ public class ImageAdapter {
                  * @throws IOException if frame decoding or payload serialization fails
                  */
                 @Override
-                public ByteBuffer getBytes(int frame) throws IOException {
+                public synchronized ByteBuffer getBytes(int frame) throws IOException {
                     ImageDescriptor desc = getImageDescriptor();
+                    if (frame < 0 || frame >= desc.getFrames()) {
+                        throw new IOException("Invalid frame number " + frame);
+                    }
                     int bitsStored = desc.getBitsStored();
                     if (bitsStored < 1) {
                         return ByteBuffer.wrap(EMPTY_BYTES);
                     } else {
-                        Fragments fragments = null;
-                        BulkData bulkData = null;
+                        Fragments fragments = pixdata instanceof Fragments items ? items : null;
+                        BulkData bulkData = pixdata instanceof BulkData bulk ? bulk : null;
                         boolean bigEndian = isBigEndian();
-                        if (pixdata instanceof BulkData bck) {
-                            bulkData = bck;
-                        } else if (pixdata instanceof Fragments frag) {
-                            fragments = frag;
-                        }
 
-                        boolean hasFragments = fragments != null;
-                        if (!hasFragments && bulkData != null) {
-                            int frameLength = desc.getPhotometricInterpretation().frameLength(
-                                    desc.getColumns(),
-                                    desc.getRows(),
-                                    desc.getSamples(),
-                                    desc.getBitsAllocated());
-                            if (mfByteBuffer[0] == null) {
-                                mfByteBuffer[0] = ByteBuffer.wrap(bulkData.toBytes(pixeldataVR.vr, bigEndian));
+                        if (fragments == null && (bulkData != null || pixdata instanceof byte[])) {
+                            if (nativePixels == null) {
+                                nativePixels = bulkData == null ? (byte[]) pixdata
+                                        : bulkData.toBytes(pixeldataVR.vr, bigEndian);
                             }
-
-                            if (mfByteBuffer[0].limit() < frame * frameLength + frameLength) {
-                                throw new IOException("Frame out of the stream limit");
+                            return desc.nativeFrame(nativePixels, frame);
+                        } else if (fragments != null) {
+                            int count = fragments.size();
+                            if (count <= desc.getFrames()) {
+                                throw new IOException("Fewer fragments than frames");
                             }
-
-                            byte[] bytes = new byte[frameLength];
-                            mfByteBuffer[0].position(frame * frameLength);
-                            mfByteBuffer[0].get(bytes, 0, frameLength);
-                            return ByteBuffer.wrap(bytes);
-                        } else if (hasFragments) {
-                            int nbFragments = fragments.size();
-                            int numberOfFrame = desc.getFrames();
-                            if (numberOfFrame == 1) {
-                                int length = 0;
-                                for (int i = 0; i < nbFragments - 1; i++) {
-                                    BulkData b = (BulkData) fragments.get(i + 1);
-                                    length += b.length();
-                                }
-                                ByteArrayOutputStream out = new ByteArrayOutputStream(length);
-                                for (int i = 0; i < nbFragments - 1; i++) {
-                                    BulkData b = (BulkData) fragments.get(i + 1);
-                                    byte[] bytes = b.toBytes(pixeldataVR.vr, bigEndian);
-                                    out.write(bytes, 0, bytes.length);
-                                }
-                                return ByteBuffer.wrap(out.toByteArray());
-                            } else {
-                                // Multi-frames where each frames can have multiple fragments.
-                                if (fragmentsPositions.isEmpty()) {
-                                    if (UID.RLELossless.uid.equals(syntax.original)) {
-                                        for (int i = 1; i < nbFragments; i++) {
-                                            fragmentsPositions.add(i);
-                                        }
-                                    } else {
-                                        for (int i = 1; i < nbFragments; i++) {
-                                            BulkData b = (BulkData) fragments.get(i);
-                                            try (ByteArrayOutputStream out = new ByteArrayOutputStream(b.length())) {
-                                                byte[] bytes = b.toBytes(pixeldataVR.vr, bigEndian);
-                                                out.write(bytes, 0, bytes.length);
-                                                try (SeekableInMemoryByteChannel channel = new SeekableInMemoryByteChannel(
-                                                        out.toByteArray())) {
-                                                    new JPEGParser(channel);
-                                                    fragmentsPositions.add(i);
-                                                }
-                                            } catch (Exception e) {
-                                                // Not jpeg stream
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (fragmentsPositions.size() == numberOfFrame) {
-                                    int start = fragmentsPositions.get(frame);
-                                    int end = (frame + 1) >= fragmentsPositions.size() ? nbFragments
-                                            : fragmentsPositions.get(frame + 1);
-
-                                    int length = 0;
-                                    for (int i = 0; i < end - start; i++) {
-                                        BulkData b = (BulkData) fragments.get(start + i);
-                                        length += b.length();
-                                    }
-                                    ByteArrayOutputStream out = new ByteArrayOutputStream(length);
-                                    for (int i = 0; i < end - start; i++) {
-                                        BulkData b = (BulkData) fragments.get(start + i);
-                                        byte[] bytes = b.toBytes(pixeldataVR.vr, bigEndian);
-                                        out.write(bytes, 0, bytes.length);
-                                    }
-                                    return ByteBuffer.wrap(out.toByteArray());
+                            if (fragmentsPositions.isEmpty()) {
+                                fragmentsPositions.addAll(ImageReader.frameStarts(fragments, desc.getFrames()));
+                            }
+                            if (fragmentsPositions.size() != desc.getFrames()) {
+                                throw new IOException("Cannot identify the fragments of each frame");
+                            }
+                            int start = fragmentsPositions.get(frame);
+                            int end = frame + 1 == desc.getFrames() ? count : fragmentsPositions.get(frame + 1);
+                            ByteArrayOutputStream output = new ByteArrayOutputStream();
+                            for (Object item : fragments.subList(start, end)) {
+                                if (item instanceof BulkData bulk) {
+                                    output.write(bulk.toBytes(VR.OB, false));
+                                } else if (item instanceof byte[] bytes) {
+                                    output.write(bytes);
                                 } else {
-                                    throw new IOException("Cannot match all the fragments to all the frames!");
+                                    throw new IOException("Invalid pixel data fragment");
                                 }
                             }
+                            return ByteBuffer.wrap(output.toByteArray());
                         }
                     }
-                    throw new IOException("Neither fragments nor BulkData!");
+                    throw new IOException("No pixel bytes available");
                 }
 
                 /**
@@ -314,7 +288,7 @@ public class ImageAdapter {
                 }
 
                 /**
-                 * Reads byte order from bulk data or encapsulated fragments, defaulting to little endian for inline
+                 * Reads byte order from bulk data or encapsulated fragments, using dataset byte order for inline
                  * values.
                  *
                  * @return whether the backing pixel data uses big-endian byte order
@@ -326,7 +300,7 @@ public class ImageAdapter {
                     } else if (pixdata instanceof Fragments fragments) {
                         return fragments.bigEndian();
                     }
-                    return false;
+                    return data.bigEndian();
                 }
 
             };
@@ -335,14 +309,14 @@ public class ImageAdapter {
     }
 
     /**
-     * Writes the dicom file.
+     * Writes the dataset with a file header that describes the actual pixel encoding, including pass-through data.
      *
-     * @param data     the data.
-     * @param syntax   the syntax.
-     * @param editable the editable.
-     * @param desc     the desc.
-     * @param file     the file.
-     * @return true if the condition is met; otherwise false.
+     * @param data     source dataset with pixel attributes
+     * @param syntax   requested transfer syntax and its selected fallback
+     * @param editable optional frame edit operation
+     * @param desc     frame source, or {@code null} to keep the original pixels
+     * @param file     destination DICOM file
+     * @return true only when the dataset was written and the stream closed successfully
      */
     public static boolean writeDicomFile(
             Attributes data,
@@ -351,10 +325,7 @@ public class ImageAdapter {
             BytesWithImageDescriptor desc,
             File file) {
         if (desc == null) {
-            if (UID.ImplicitVRLittleEndian.uid.equals(syntax.suitable)
-                    || UID.ExplicitVRBigEndian.uid.equals(syntax.suitable)) {
-                syntax.suitable = UID.ImplicitVRLittleEndian.uid;
-            }
+            syntax.suitable = passThroughSyntax(data, syntax);
             try (ImageOutputStream writer = new ImageOutputStream(file)) {
                 writer.writeDataset(data.createFileMetaInformation(syntax.suitable), data);
                 writer.finish();
@@ -369,8 +340,9 @@ public class ImageAdapter {
         ImageReader reader = new ImageReader(Transcoder.IMAGE_READER_SPI);
         ImageOutputData imgData;
         try {
-            imgData = geDicomOutputData(reader, syntax.requested, desc, editable);
-        } catch (IOException e) {
+            imgData = getDicomOutputData(reader, syntax.requested, desc, editable);
+        } catch (IOException | RuntimeException e) {
+            reader.dispose();
             Logger.error(false, "Image", "Get DicomOutputData", e);
             return false;
         }
@@ -379,10 +351,10 @@ public class ImageAdapter {
         Attributes dataSet = new Attributes(data);
         dataSet.remove(Tag.PixelData);
         String dstTsuid = syntax.suitable;
-        try (ImageOutputStream dos = new ImageOutputStream(
-                new BufferedOutputStream(new FileOutputStream(file), Builder.FILE_BUFFER_SIZE), dstTsuid)) {
+        try (ImageOutputStream dos = new ImageOutputStream(file)) {
             dos.writeFileMetaInformation(dataSet.createFileMetaInformation(dstTsuid));
-            writeImage(syntax, desc, imgData, dataSet, dstTsuid, dos);
+            dos.switchTransferSyntax(dstTsuid);
+            writeImage(syntax, imgData, dataSet, dos);
         } catch (Exception e) {
             Logger.error(false, "Image", "Transcoding image data", e);
             FileKit.remove(file);
@@ -408,16 +380,16 @@ public class ImageAdapter {
     }
 
     /**
-     * Executes the ge dicom output data operation.
+     * Prepares lazy decoded frames and selects a compatible output syntax.
      *
-     * @param reader      the reader.
-     * @param outputTsuid the output tsuid.
-     * @param desc        the desc.
-     * @param editable    the editable.
-     * @return the operation result.
+     * @param reader      frame decoder owned by the calling writer
+     * @param outputTsuid requested transfer syntax UID
+     * @param desc        source pixel data and frame layout
+     * @param editable    optional operation applied to each decoded frame
+     * @return the selected encoder and its lazy frames
      * @throws IOException if the operation cannot be completed.
      */
-    private static ImageOutputData geDicomOutputData(
+    private static ImageOutputData getDicomOutputData(
             ImageReader reader,
             String outputTsuid,
             BytesWithImageDescriptor desc,
@@ -428,11 +400,31 @@ public class ImageAdapter {
     }
 
     /**
-     * Determines whether transcodable.
+     * Chooses a syntax without re-encoding samples. Encapsulated payloads are tied to the original codec, while native
+     * and metadata-only datasets may be serialized in either little-endian VR encoding.
      *
-     * @param origUid the orig uid.
-     * @param desUid  the des uid.
-     * @return true if the condition is met; otherwise false.
+     * @param data   source dataset whose pixel payload is retained
+     * @param syntax source and requested transfer syntaxes
+     * @return the syntax matching the unchanged pixels
+     */
+    private static String passThroughSyntax(Attributes data, AdaptTransferSyntax syntax) {
+        if (data.getValue(Tag.PixelData) instanceof Fragments
+                || (data.containsValue(Tag.PixelData) && !Builder.isNative(syntax.original)
+                        && !UID.DeflatedExplicitVRLittleEndian.uid.equals(syntax.original))) {
+            return syntax.original;
+        }
+        if (UID.ExplicitVRBigEndian.uid.equals(syntax.requested)) {
+            return UID.ImplicitVRLittleEndian.uid;
+        }
+        return ImageOutputData.isNativeSyntax(syntax.requested) ? syntax.requested : UID.ExplicitVRLittleEndian.uid;
+    }
+
+    /**
+     * Determines whether a change in transfer syntax requires pixel decoding.
+     *
+     * @param origUid original transfer syntax UID
+     * @param desUid  requested transfer syntax UID
+     * @return false for an unchanged syntax or conversion between native byte layouts
      */
     private static boolean isTranscodable(String origUid, String desUid) {
         if (!desUid.equals(origUid)) {
@@ -442,41 +434,30 @@ public class ImageAdapter {
     }
 
     /**
-     * Writes the image.
+     * Applies the caller's compression preferences before writing the selected encoding.
      *
-     * @param syntax   the syntax.
-     * @param desc     the desc.
-     * @param imgData  the img data.
-     * @param dataSet  the data set.
-     * @param dstTsuid the dst tsuid.
-     * @param dos      the dos.
-     * @throws IOException if the operation cannot be completed.
+     * @param syntax  quality and ratio requested by the caller
+     * @param imgData decoded frames and the compatible transfer syntax
+     * @param dataSet output dataset without the original pixels
+     * @param dos     destination stream configured for the selected transfer syntax
+     * @throws IOException if an image cannot be encoded or written
      */
     private static void writeImage(
             AdaptTransferSyntax syntax,
-            BytesWithImageDescriptor desc,
             ImageOutputData imgData,
             Attributes dataSet,
-            String dstTsuid,
             ImageOutputStream dos) throws IOException {
-        if (ImageOutputData.isNativeSyntax(dstTsuid)) {
-            imgData.writRawImageData(dos, dataSet);
-        } else {
-            JpegWriteParam jpegWriteParam = JpegWriteParam.buildDicomImageWriteParam(dstTsuid);
-            if (jpegWriteParam.getCompressionQuality() > 0) {
-                int quality = syntax.getJpegQuality() <= 0 ? 85 : syntax.getJpegQuality();
-                jpegWriteParam.setCompressionQuality(quality);
+        JpegWriteParam options = null;
+        if (!ImageOutputData.isNativeSyntax(imgData.getTsuid())) {
+            options = JpegWriteParam.buildDicomImageWriteParam(imgData.getTsuid());
+            if (options.getCompressionQuality() > 0) {
+                options.setCompressionQuality(syntax.getJpegQuality() <= 0 ? 85 : syntax.getJpegQuality());
             }
-            if (jpegWriteParam.getCompressionRatioFactor() > 0 && syntax.getCompressionRatioFactor() > 0) {
-                jpegWriteParam.setCompressionRatioFactor(syntax.getCompressionRatioFactor());
+            if (options.getCompressionRatioFactor() > 0 && syntax.getCompressionRatioFactor() > 0) {
+                options.setCompressionRatioFactor(syntax.getCompressionRatioFactor());
             }
-            int[] jpegWriteParams = imgData.adaptTagsToCompressedImage(
-                    dataSet,
-                    imgData.getFirstImage().get(),
-                    desc.getImageDescriptor(),
-                    jpegWriteParam);
-            imgData.writeCompressedImageData(dos, dataSet, jpegWriteParams);
         }
+        imgData.writeImageData(dos, dataSet, options);
     }
 
     /**

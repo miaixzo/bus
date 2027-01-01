@@ -23,18 +23,21 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URL;
 import java.text.MessageFormat;
-import java.util.Map.Entry;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.IoKit;
-import org.miaixz.bus.core.xyz.ResourceKit;
-import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.image.*;
 import org.miaixz.bus.image.galaxy.ImageParam;
 import org.miaixz.bus.image.galaxy.ImageProgress;
 import org.miaixz.bus.image.metric.Connection;
 import org.miaixz.bus.image.metric.QueryOption;
+import org.miaixz.bus.image.metric.pdu.PresentationContext;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -44,6 +47,57 @@ import org.miaixz.bus.logger.Logger;
  * @author Kimi Liu
  */
 public class CGet {
+
+    /**
+     * Odd presentation context identifiers range from one to 255 inclusive.
+     */
+    static final int MAX_PRESENTATION_CONTEXTS = 128;
+
+    /**
+     * Storage contexts available after reserving the retrieval information model.
+     */
+    static final int MAX_STORAGE_CONTEXTS = MAX_PRESENTATION_CONTEXTS - 1;
+
+    /**
+     * Transfer syntaxes offered separately for still images, in decreasing priority.
+     */
+    private static final List<UID> IMAGE_SYNTAXES = List.of(
+            UID.JPEGLosslessSV1,
+            UID.JPEG2000Lossless,
+            UID.JPEGBaseline8Bit,
+            UID.JPEG2000,
+            UID.JPEGLSLossless,
+            UID.JPEGLossless,
+            UID.RLELossless,
+            UID.JPEGExtended12Bit,
+            UID.JPEGLSNearLossless,
+            UID.HTJ2KLossless,
+            UID.HTJ2KLosslessRPCL,
+            UID.HTJ2K,
+            UID.JPEGXLLossless,
+            UID.JPEGXLJPEGRecompression,
+            UID.JPEGXL);
+
+    /**
+     * Video transfer syntaxes ordered by preference, including fragmentable streams.
+     */
+    private static final List<UID> VIDEO_SYNTAXES = List.of(
+            UID.MPEG4HP41,
+            UID.MPEG2MPML,
+            UID.MPEG4HP41BD,
+            UID.MPEG2MPHL,
+            UID.MPEG4HP422D,
+            UID.HEVCMP51,
+            UID.HEVCM10P51,
+            UID.MPEG4HP423D,
+            UID.MPEG4HP42STEREO,
+            UID.MPEG4HP41F,
+            UID.MPEG2MPMLF,
+            UID.MPEG4HP41BDF,
+            UID.MPEG2MPHLF,
+            UID.MPEG4HP422DF,
+            UID.MPEG4HP423DF,
+            UID.MPEG4HP42STEREOF);
 
     /**
      * Constructs a new CGet instance.
@@ -89,7 +143,7 @@ public class CGet {
             ImageProgress progress,
             File outputDir,
             ImageParam... keys) {
-        return process(args, callingNode, calledNode, progress, outputDir, null, keys);
+        return process(args, callingNode, calledNode, progress, outputDir, (URL) null, keys);
     }
 
     /**
@@ -111,6 +165,33 @@ public class CGet {
             ImageProgress progress,
             File outputDir,
             URL sopClassURL,
+            ImageParam... keys) {
+        return process(args, callingNode, calledNode, progress, outputDir, sopClassURL, List.of(), keys);
+    }
+
+    /**
+     * Retrieves instances with separate transfer syntax offers for known storage classes. Other configured classes fill
+     * the remaining presentation contexts in file order.
+     *
+     * @param args         optional association settings
+     * @param callingNode  local DICOM node
+     * @param calledNode   remote archive
+     * @param progress     optional progress listener
+     * @param outputDir    directory receiving retrieved instances
+     * @param sopClassURL  optional storage configuration, or null for the bundled offer
+     * @param sopClassUIDs known storage SOP class UIDs, or null when unknown
+     * @param keys         matching and return keys
+     * @return retrieval status and progress
+     * @throws IllegalArgumentException if either node or the output directory is missing
+     */
+    public static Status process(
+            Args args,
+            Node callingNode,
+            Node calledNode,
+            ImageProgress progress,
+            File outputDir,
+            URL sopClassURL,
+            Collection<String> sopClassUIDs,
             ImageParam... keys) {
         if (callingNode == null || calledNode == null || outputDir == null) {
             throw new IllegalArgumentException("callingNode, calledNode or outputDir cannot be null!");
@@ -139,7 +220,9 @@ public class CGet {
                     options.getTsuidOrder(),
                     options.getQueryOptions().contains(QueryOption.RELATIONAL));
 
-            configureRelatedSOPClass(getSCU, sopClassURL);
+            for (var offer : storageContexts(sopClassURL, sopClassUIDs)) {
+                getSCU.addOfferedStorageSOPClass(offer.getAbstractSyntax(), offer.getTransferSyntaxes());
+            }
 
             Status dcmState = getSCU.getState();
             for (ImageParam p : keys) {
@@ -190,42 +273,122 @@ public class CGet {
     }
 
     /**
-     * Configures the related SOP classes for the C-GET operation from a properties file.
+     * Allocates one context per syntax for known storage classes, then fills unused slots with other configured
+     * classes. Each round offers one more context per class so early classes cannot exhaust the association.
      *
-     * @param getSCU the {@link GetSCU} instance to configure.
-     * @param url    the URL to the properties file. If null, a default resource is used.
+     * @param url   optional custom properties file
+     * @param known known storage class UIDs, optionally empty
+     * @return storage presentation contexts with odd identifiers following the retrieval model
+     * @throws IOException if the configured storage list cannot be opened
      */
-    private static void configureRelatedSOPClass(GetSCU getSCU, URL url) {
-        Properties p = new Properties();
-        try {
-            if (url != null) {
-                p.load(url.openStream());
-            } else {
-                url = ResourceKit.getResourceUrl("sop-classes-tcs.properties", StoreSCP.class);
-                p.load(url.openStream());
+    static List<PresentationContext> storageContexts(URL url, Collection<String> known) throws IOException {
+        Map<String, List<String[]>> preferred = new LinkedHashMap<>();
+        if (known != null) {
+            for (String value : known) {
+                if (value != null && !value.isBlank()) {
+                    String uid = UID.toUID(value.trim());
+                    preferred.computeIfAbsent(uid, CGet::preferredSyntaxes);
+                }
             }
-        } catch (IOException e) {
-            Logger.error(false, "Image", "Cannot read sop-classes", e);
         }
+        List<PresentationContext> result = new ArrayList<>();
+        allocateContexts(preferred, result);
+        if (result.size() < MAX_STORAGE_CONTEXTS) {
+            Map<String, List<String[]>> fallback = new LinkedHashMap<>();
+            try (var stream = url == null ? CGet.class.getResourceAsStream("sop-classes-tcs.properties")
+                    : url.openStream()) {
+                if (stream == null) {
+                    throw new IOException("Missing storage presentation context configuration");
+                }
+                new Properties() {
 
-        for (Entry<Object, Object> entry : p.entrySet()) {
-            configureStorageSOPClass(getSCU, (String) entry.getKey(), (String) entry.getValue());
+                    /**
+                     * Serialization identifier for the ordered configuration reader.
+                     */
+                    @java.io.Serial
+                    private static final long serialVersionUID = 1L;
+
+                    /**
+                     * Records entries in source order while retaining Java property escape and continuation handling.
+                     *
+                     * @param key   storage class UID or Bus keyword
+                     * @param value semicolon-separated contexts with comma-separated alternatives
+                     * @return previous value for the same property
+                     */
+                    @Override
+                    public synchronized Object put(Object key, Object value) {
+                        try {
+                            String uid = UID.toUID(key.toString().trim());
+                            List<String[]> groups = new ArrayList<>();
+                            for (String group : value.toString().split(";")) {
+                                if (!group.isBlank()) {
+                                    String[] syntaxes = UID.toUIDs(group.trim());
+                                    if (syntaxes.length > 0) {
+                                        groups.add(syntaxes);
+                                    }
+                                }
+                            }
+                            if (!preferred.containsKey(uid)) {
+                                fallback.put(uid, groups);
+                            }
+                        } catch (IllegalArgumentException | IndexOutOfBoundsException invalid) {
+                            Logger.warn(false, "Image", "Invalid storage presentation context for {}", key);
+                        }
+                        return super.put(key, value);
+                    }
+
+                }.load(stream);
+            }
+            allocateContexts(fallback, result);
         }
+        return result;
     }
 
     /**
-     * Configures a single storage SOP class with its transfer syntaxes.
+     * Orders the transfer syntaxes for a known class, prioritizing native samples for still images and video bitstreams
+     * for the three video storage classes.
      *
-     * @param getSCU the {@link GetSCU} instance to configure.
-     * @param cuid   the SOP Class UID.
-     * @param tsuids a semicolon-separated string of Transfer Syntax UIDs.
+     * @param uid numeric storage SOP class UID
+     * @return ordered syntax groups, one per presentation context
      */
-    private static void configureStorageSOPClass(GetSCU getSCU, String cuid, String tsuids) {
-        String[] ts = StringKit.splitToArray(tsuids, Symbol.SEMICOLON);
-        for (int i = 0; i < ts.length; i++) {
-            ts[i] = UID.toUID(ts[i]);
+    private static List<String[]> preferredSyntaxes(String uid) {
+        List<String[]> groups = new ArrayList<>();
+        boolean video = UID.VideoEndoscopicImageStorage.uid.equals(uid)
+                || UID.VideoMicroscopicImageStorage.uid.equals(uid)
+                || UID.VideoPhotographicImageStorage.uid.equals(uid);
+        if (video) {
+            VIDEO_SYNTAXES.forEach(ts -> groups.add(new String[] { ts.uid }));
+            groups.add(new String[] { UID.JPEGBaseline8Bit.uid });
         }
-        getSCU.addOfferedStorageSOPClass(UID.toUID(cuid), ts);
+        groups.add(new String[] { UID.ExplicitVRLittleEndian.uid });
+        groups.add(new String[] { UID.ImplicitVRLittleEndian.uid });
+        if (!video) {
+            IMAGE_SYNTAXES.forEach(ts -> groups.add(new String[] { ts.uid }));
+            VIDEO_SYNTAXES.forEach(ts -> groups.add(new String[] { ts.uid }));
+        }
+        return groups;
+    }
+
+    /**
+     * Appends storage contexts in rounds, reserving identifier one for the retrieval information model.
+     *
+     * @param groups ordered transfer syntax groups keyed by storage class UID
+     * @param result contexts already reserved for higher-priority classes
+     */
+    private static void allocateContexts(Map<String, List<String[]>> groups, List<PresentationContext> result) {
+        int depth = groups.values().stream().mapToInt(List::size).max().orElse(0);
+        for (int index = 0; index < depth; index++) {
+            for (var entry : groups.entrySet()) {
+                if (result.size() == MAX_STORAGE_CONTEXTS) {
+                    return;
+                }
+                if (index < entry.getValue().size()) {
+                    result.add(
+                            new PresentationContext(3 + 2 * result.size(), entry.getKey(),
+                                    entry.getValue().get(index)));
+                }
+            }
+        }
     }
 
     /**

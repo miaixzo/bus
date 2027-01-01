@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.image.nimble.stream;
 
+import java.io.EOFException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -211,7 +213,7 @@ public class ImageDescriptor {
         this.pixelPresentation = dcm.getString(Tag.PixelPresentation);
         this.bitsAllocated = Math.max(dcm.getInt(Tag.BitsAllocated, 8), 1);
         this.bitsStored = Math.min(Math.max(dcm.getInt(Tag.BitsStored, bitsAllocated), 1), bitsAllocated);
-        this.highBit = dcm.getInt(Tag.HighBit, bitsStored - 1);
+        this.highBit = Math.min(dcm.getInt(Tag.HighBit, bitsStored - 1), bitsAllocated - 1);
         this.bitsCompressed = bitsCompressed > 0 ? Math.min(bitsCompressed, bitsAllocated) : bitsStored;
         this.pixelRepresentation = dcm.getInt(Tag.PixelRepresentation, 0);
         this.planarConfiguration = dcm.getInt(Tag.PlanarConfiguration, 0);
@@ -287,12 +289,49 @@ public class ImageDescriptor {
     }
 
     /**
-     * Gets the frame length.
+     * Returns the byte count of one native frame, including any partial final byte.
      *
-     * @return the frame length.
+     * @return the native frame size before even-length item padding
+     * @throws ArithmeticException if the frame exceeds the addressable buffer size
      */
     public int getFrameLength() {
-        return rows * columns * samples * bitsAllocated / 8;
+        if (bitsAllocated == 1) {
+            return Math.toIntExact(((long) rows * columns * samples + 7) / 8);
+        }
+        return photometric.frameLength(columns, rows, samples, bitsAllocated);
+    }
+
+    /**
+     * Extracts a native frame from a continuous pixel stream. Single-bit frames start immediately after the preceding
+     * pixel, so a frame boundary can fall inside a byte. Encapsulated items are already frame aligned.
+     *
+     * @param pixels native pixel bytes in dataset order
+     * @param frame  zero-based frame number
+     * @return a zero-based frame buffer with the first sample aligned to bit zero
+     * @throws EOFException if the requested frame is missing or truncated
+     */
+    public ByteBuffer nativeFrame(byte[] pixels, int frame) throws EOFException {
+        int length = getFrameLength();
+        long bits = bitsAllocated == 1 ? (long) rows * columns * samples : (long) length * Byte.SIZE;
+        if (frame < 0 || frame >= frames || length <= 0 || bits > (long) pixels.length * Byte.SIZE / (frame + 1L)) {
+            throw new EOFException("Missing or truncated native frame " + frame);
+        }
+        long start = bits * frame;
+        int offset = (int) (start / Byte.SIZE);
+        if (bits % Byte.SIZE == 0) {
+            return ByteBuffer.wrap(pixels, offset, length).slice();
+        }
+        int shift = (int) (start % Byte.SIZE);
+        byte[] aligned = new byte[length];
+        for (int i = 0; i < length; i++) {
+            int value = Byte.toUnsignedInt(pixels[offset + i]);
+            if (shift != 0 && offset + i + 1 < pixels.length) {
+                value |= Byte.toUnsignedInt(pixels[offset + i + 1]) << Byte.SIZE;
+            }
+            aligned[i] = (byte) (value >>> shift);
+        }
+        aligned[length - 1] &= (byte) ((1 << (bits % Byte.SIZE)) - 1);
+        return ByteBuffer.wrap(aligned);
     }
 
     /**
@@ -314,12 +353,15 @@ public class ImageDescriptor {
     }
 
     /**
-     * Gets the length.
+     * Computes the byte count of all native frames without padding between frames.
      *
-     * @return the length.
+     * @return the total length excluding any trailing DICOM value padding
+     * @throws ArithmeticException if the dataset exceeds the addressable buffer size
      */
     public int getLength() {
-        return getFrameLength() * frames;
+        return bitsAllocated == 1
+                ? Math.toIntExact((Math.multiplyExact((long) rows * columns * samples, frames) + 7) / 8)
+                : Math.multiplyExact(getFrameLength(), frames);
     }
 
     /**
@@ -552,7 +594,7 @@ public class ImageDescriptor {
      * @return true if the condition is met; otherwise false.
      */
     public boolean isBanded() {
-        return planarConfiguration != 0;
+        return samples > 1 && planarConfiguration != 0;
     }
 
     /**

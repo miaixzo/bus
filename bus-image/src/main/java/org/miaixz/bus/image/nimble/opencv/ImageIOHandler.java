@@ -21,6 +21,7 @@ package org.miaixz.bus.image.nimble.opencv;
 
 import java.awt.*;
 import java.awt.image.RenderedImage;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,6 +49,35 @@ import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
  * @author Kimi Liu
  */
 public class ImageIOHandler {
+
+    /**
+     * Resolves the absolute filename passed to native image and waveform codecs. Windows extended paths must not
+     * contain relative segments. Other platforms resolve symbolic links before parent segments.
+     *
+     * @param path source or destination file
+     * @return absolute filename suitable for the native codec
+     */
+    public static String toNativePath(Path path) {
+        Path absolute = path.toAbsolutePath();
+        return File.separatorChar == '\\' ? windowsPath(absolute.normalize().toString()) : absolute.toString();
+    }
+
+    /**
+     * Adds a Windows extended-length prefix to long local and network paths, preserving device paths.
+     *
+     * @param absolute normalized absolute Windows filename
+     * @return filename with an extended prefix only when the legacy path limit is reached
+     */
+    static String windowsPath(String absolute) {
+        if (absolute.length() < 260) {
+            return absolute;
+        }
+        String name = absolute.replace('/', '\\');
+        if (name.startsWith("\\\\?\\") || name.startsWith("\\\\.\\")) {
+            return absolute;
+        }
+        return name.startsWith("\\\\") ? "\\\\?\\UNC\\" + name.substring(2) : "\\\\?\\" + name;
+    }
 
     /**
      * The null source image error value.
@@ -128,9 +158,7 @@ public class ImageIOHandler {
         validateReadablePath(path);
 
         if (tags == null) {
-            return handleImageConversion(
-                    path,
-                    Imgcodecs.imread(path.toAbsolutePath().toString(), Imgcodecs.IMREAD_UNCHANGED));
+            return handleImageConversion(path, Imgcodecs.imread(toNativePath(path), Imgcodecs.IMREAD_UNCHANGED));
         }
         MatOfInt metadataTypes = new MatOfInt();
         List<Mat> metadataList = new ArrayList<>();
@@ -138,7 +166,7 @@ public class ImageIOHandler {
             var image = handleImageConversion(
                     path,
                     Imgcodecs.imreadWithMetadata(
-                            path.toAbsolutePath().toString(),
+                            toNativePath(path),
                             metadataTypes,
                             metadataList,
                             Imgcodecs.IMREAD_UNCHANGED));
@@ -465,7 +493,7 @@ public class ImageIOHandler {
     private static boolean writeImageInternal(Mat source, Path path, MatOfInt params) {
         try {
             prepareOutputPath(path);
-            var filename = path.toAbsolutePath().toString();
+            var filename = toNativePath(path);
             var success = params != null ? Imgcodecs.imwrite(filename, source, params)
                     : Imgcodecs.imwrite(filename, source);
 
